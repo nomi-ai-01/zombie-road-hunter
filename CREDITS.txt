@@ -1,0 +1,8 @@
+CREDITS
+Vehicles (CC BY 4.0): Vehicle - Jeep Wrangler by Thcyrax; Stylized Jeep by wickedboo; Adventure Jeep by 3Dimentional; Offroad Jeep by M.Rehman; No Budget Soviet Jeep by Jorma Rysky; Jeep KJ Renegade by TintorettoArch; Willys Jeep US Army by Mateusz Woliński.
+Birds (CC BY-SA 4.0): Lowpoly birds by Loïc Norgeot.
+Ostrich: Poly by Google (CC BY). Ghost and zombies: Quaternius.
+Scenery (CC BY 4.0): roadblock by LiliumLetifer; rock by Mykhailo Ohorodnichuk; trees by DJMaesen, Igor_K. and Nicholas-3D; Mountaintop by Matthew Burdette; Mountain Cabin by Alex Safayan.
+Kits and impact sounds (CC0): Kenney.
+Music: Alexandr Zhelanov.
+Engine: three.js (MIT).
