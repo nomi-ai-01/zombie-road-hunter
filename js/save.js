@@ -1,0 +1,46 @@
+'use strict';
+SH.save = (() => {
+  const fresh = () => ({ coins:0, car:0, cars:[0], gun:0, pw:[2,2,2], unlocked:1, stars:{}, best:0,
+    tut:false, music:true, sfx:true, vib:true, quality:'auto', mis:null });
+  let d = fresh();
+  const int = (v, lo, hi, def) => Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.floor(v))) : def;
+  try {
+    const raw = JSON.parse(localStorage.getItem(SH.CONFIG.SAVE_KEY));
+    if (raw && typeof raw === 'object') d = Object.assign(d, raw);
+  } catch (e) { /* kharab ya band storage: naya save */ }
+  // kharab data game ko na tode
+  d.coins = int(d.coins, 0, 1e9, 0);
+  d.cars = Array.isArray(d.cars) ? d.cars.filter(i => SH.CARS[i]) : [0];
+  if (!d.cars.includes(0)) d.cars.push(0);
+  d.car = d.cars.includes(d.car) ? d.car : 0;
+  d.gun = int(d.gun, 0, SH.GUNS.length - 1, 0);
+  d.pw = [0,1,2].map(i => int(d.pw && d.pw[i], 0, 99, 2));
+  d.unlocked = int(d.unlocked, 1, SH.CONFIG.LEVELS, 1);
+  d.stars = d.stars && typeof d.stars === 'object' ? d.stars : {};
+  d.best = int(d.best, 0, 1e9, 0);
+  const api = {
+    get data() { return d; },
+    write() { try { localStorage.setItem(SH.CONFIG.SAVE_KEY, JSON.stringify(d)); } catch (e) {} },
+    reset() { const keep = { music:d.music, sfx:d.sfx, vib:d.vib, quality:d.quality }; d = Object.assign(fresh(), keep); api.write(); },
+    // daily missions: tareekh ke hisab se 3
+    missions() {
+      const t = new Date(), day = `${t.getFullYear()}-${t.getMonth()+1}-${t.getDate()}`;
+      if (!d.mis || d.mis.day !== day || !Array.isArray(d.mis.list)) {
+        let seed = t.getFullYear()*372 + t.getMonth()*31 + t.getDate();
+        const pool = SH.MISSIONS.map((_, i) => i), list = [];
+        while (list.length < 3) { seed = (seed * 9301 + 49297) % 233280; list.push({ m: pool.splice(seed % pool.length, 1)[0], v:0, done:false }); }
+        d.mis = { day, list }; api.write();
+      }
+      return d.mis.list.map(e => ({ ...SH.MISSIONS[e.m], entry:e }));
+    },
+    progress(id, amount = 1, absolute = false) {
+      for (const m of api.missions()) {
+        const e = m.entry; if (m.id !== id || e.done) continue;
+        e.v = absolute ? Math.max(e.v, amount) : e.v + amount;
+        if (e.v >= m.n) { e.v = m.n; e.done = true; d.coins += m.reward; if (SH.onMission) SH.onMission(m); }
+        api.write();
+      }
+    }
+  };
+  return api;
+})();

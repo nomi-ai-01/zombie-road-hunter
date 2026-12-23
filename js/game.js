@@ -1,0 +1,443 @@
+'use strict';
+// Poora gameplay. DOM se alag: UI ko events ke zariye batata hai.
+SH.game = (() => {
+  const T = THREE, A = SH.assets, S = SH.save, W = SH.world;
+  const LIMIT = SH.CONFIG.ROAD_LIMIT, CAR_HW = .95, CAR_HL = 1.7;
+  let scene, events = () => {}, shadow = true;
+  const car = { group:null, body:null, gun:null, muzzle:null, x:0, tx:0, carIndex:-1, gunIndex:-1 };
+  let shieldMesh, flash, fxGroup, lifeBarGroup;
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+  const st = {
+    running:false, endless:false, level:1, cfg:null, score:0, lives:3, maxLives:3, kills:0, coinsRun:0,
+    heat:0, hot:false, cool:0, shield:0, invul:0, firing:false, time:0, over:false, hitsTaken:0,
+    boss:null, bossDone:false, endT:0, timers:{}, nextBossKills:0, areaTimer:0, result:null
+  };
+  let enemies = [], hazards = [], bullets = [], pickups = [], debris = [], dying = [];
+  const pool = new Map();
+
+  function glowTexture(inner, outer) {
+    const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d');
+    const g = x.createRadialGradient(32,32,2,32,32,32); g.addColorStop(0, inner); g.addColorStop(1, outer);
+    x.fillStyle = g; x.fillRect(0,0,64,64); return new T.CanvasTexture(c);
+  }
+  let flashMat, markerGeo, markerMat, strikeMat, shadowMat, shadowGeo;
+
+  function init(s, ev) {
+    scene = s; events = ev;
+    car.group = new T.Group(); car.body = new T.Group(); car.group.add(car.body); scene.add(car.group);
+    shieldMesh = new T.Mesh(new T.SphereGeometry(2.5, 20, 14), new T.MeshBasicMaterial({ color:0x6fe3ff, transparent:true, opacity:.22, depthWrite:false }));
+    shieldMesh.position.y = 1; shieldMesh.scale.set(.85,.8,1.1); shieldMesh.visible = false; car.group.add(shieldMesh);
+    flashMat = new T.SpriteMaterial({ map: glowTexture('rgba(255,250,200,1)','rgba(255,140,20,0)'), blending:T.AdditiveBlending, depthWrite:false, transparent:true });
+    flash = new T.Sprite(flashMat); flash.visible = false; car.group.add(flash);
+    markerGeo = new T.PlaneGeometry(1,1); markerGeo.rotateX(-Math.PI/2);
+    markerMat = new T.MeshBasicMaterial({ map: glowTexture('rgba(255,40,20,.95)','rgba(255,40,20,0)'), transparent:true, depthWrite:false });
+    strikeMat = markerMat.clone();
+    shadowMat = new T.MeshBasicMaterial({ map: glowTexture('rgba(0,0,0,.6)','rgba(0,0,0,0)'), transparent:true, depthWrite:false });
+    fxGroup = new T.Group(); scene.add(fxGroup);
+  }
+  function setShadows(v) { shadow = v; }
+
+  // ---- car aur gun ----
+  function equip(ci = S.data.car, gi = S.data.gun) {
+    const c = SH.CARS[ci];
+    const tpl = A.template(c.id, { length:3.7, yaw:c.yaw, std:true, wheels:true });
+    car.body.clear(); const m = A.instance(tpl, { shadow }); car.body.add(m); car.wheels = m.userData.wheels;
+    const blob = new T.Mesh(markerGeo, shadowMat); blob.scale.set(3.4, 1, 5); blob.position.y = .04; car.body.add(blob);
+    const gun = A.instance(A.template(SH.GUNS[gi].model, { length:1.25 + gi * .1 }), { shadow });
+    const h = tpl.size.y; gun.position.set(0, h - .06, .1); car.body.add(gun); car.gun = gun;
+    car.muzzle = new T.Vector3(0, h - .06 + gun.userData.size.y * .7, .1 - gun.userData.size.z / 2);
+    flash.position.copy(car.muzzle);
+    car.carIndex = ci; car.gunIndex = gi;
+  }
+
+  // ---- object pool ----
+  function make(type) {
+    let list = pool.get(type); if (!list) pool.set(type, list = []);
+    let o = list.pop();
+    if (!o) o = factory(type);
+    o.userData.type = type; o.visible = true; o.position.set(0,0,0); o.rotation.set(0,0,0); o.scale.setScalar(1);
+    scene.add(o); return o;
+  }
+  function release(o) { scene.remove(o); const l = pool.get(o.userData.type); if (l && l.length < 24) l.push(o); }
+  const HEIGHT = { bird_hawk:1.7, bird_vulture:2, bird_snowyowl:1.8, bird_owl:2.1, bird_swan:2, bird_penguin:1.6, ghost:1.7, ostrich:2.8, zombie:2.3, zombie_green:2.2 };
+  function factory(type) {
+    if (type.startsWith('boss:')) {
+      const b = SH.boss(+type.slice(5)); 
+      if (b.kind === 'ghost' || b.kind === 'brute') return A.animated(b.model, b.h, shadow);
+      return A.instance(A.template(b.model, { height:b.h }), { shadow });
+    }
+    if (type === 'ghost' || type.startsWith('zombie')) return A.animated(type, HEIGHT[type], shadow);
+    if (HEIGHT[type]) { const g = new T.Group(); g.add(A.instance(A.template(type, { height:HEIGHT[type] }), { shadow })); return g; }
+    const spec = { rock:{height:1.7}, wall:{length:3}, roadblock:{length:3.4}, lifebox:{height:1.2}, bullet:{length:1}, debris_nut:{length:.35}, debris_bolt:{length:.45}, debris_plate:{length:.6}, debris_tire:{length:.6} }[type];
+    if (type === 'bullet') { const g = new T.Group(), m = A.instance(A.template('bullet', { height:.75 })); m.rotation.x = -Math.PI/2; g.add(m);
+      const glow = new T.Sprite(flashMat); glow.scale.set(.8,.8,1); g.add(glow); return g; }
+    if (type === 'lifebox') { const g = new T.Group(), m = A.instance(A.template('lifebox', spec), { shadow });
+      const green = new T.MeshLambertMaterial({ color:0x35e05a, emissive:0x0c5a1c });
+      m.traverse(x => { if (x.isMesh) x.material = green; }); g.add(m);
+      const halo = new T.Sprite(new T.SpriteMaterial({ map:glowTexture('rgba(80,255,120,.7)','rgba(80,255,120,0)'), depthWrite:false, transparent:true })); halo.scale.set(3,3,1); halo.position.y = .6; g.add(halo); return g; }
+    const g = new T.Group(); g.add(A.instance(A.template(type, spec), { shadow })); return g;
+  }
+
+  function assetsFor(level, endless) {
+    const list = ['bullet','lifebox','wall','roadblock','rock','ghost','ostrich','zombie','zombie_green','debris_nut','debris_bolt','debris_plate','debris_tire',
+      SH.CARS[S.data.car].id, SH.GUNS[S.data.gun].model];
+    if (endless) { list.push('brute'); SH.AREAS.forEach(a => list.push(...a.birds)); SH.AREAS.forEach((a, i) => list.push(...W.assetsFor(i))); }
+    else { const c = SH.level(level), b = SH.boss(level); list.push(b.model, ...SH.AREAS[c.area].birds, ...W.assetsFor(c.area)); }
+    return list;
+  }
+
+  function clearAll() {
+    for (const l of [enemies, hazards, bullets, pickups, debris, dying]) { for (const e of l) { release(e.obj); if (e.marker) fxGroup.remove(e.marker); } l.length = 0; }
+    fxGroup.clear();
+  }
+
+  function endlessCfg() {
+    const d = Math.min(45, 4 + st.time / 11), n = Math.floor(d);
+    const c = SH.level(n); c.area = W.area < 0 ? 0 : W.area; c.ghosts = c.ostriches = true; c.zombies = true;
+    c.speed = Math.min(31, c.speed);
+    // endless waqt ke saath mushkil hota rehta hai
+    const k = Math.max(.45, 1 - st.time / 700);
+    c.flyEvery *= k; c.groundEvery *= k; c.rockEvery *= k; c.wallEvery *= Math.max(.7, k);
+    c.enemyHp += st.time / 120; return c;
+  }
+
+  function start(level, endless = false) {
+    clearAll();
+    st.endless = endless; st.level = level; st.time = 0;
+    W.setArea(endless ? 0 : SH.level(level).area);
+    st.cfg = endless ? endlessCfg() : SH.level(level);
+    const c = SH.CARS[S.data.car];
+    equip();
+    Object.assign(st, { running:true, over:false, result:null, score:0, lives:c.lives, maxLives:c.lives, kills:0, coinsRun:0, heat:0, hot:false,
+      cool:0, shield:0, invul:1.5, firing:false, hitsTaken:0, boss:null, bossDone:false, endT:0, nextBossKills:30, areaTimer:75,
+      timers:{ fly:1.2, ground:4, rock:4.5, wall:7, box:14 } });
+    car.x = car.tx = 0; car.group.position.set(0,0,0);
+    events('hud'); events('music', SH.AREAS[st.cfg.area].music);
+  }
+  function stop() {
+    // beech mein chhorne par bhi coins aur best score save hon
+    if (st.cfg) { if (st.endless && !st.over && st.score > S.data.best) S.data.best = st.score; S.write(); }
+    st.running = false; st.firing = false; clearAll(); st.boss = null; shieldMesh.visible = false; flash.visible = false; car.body.visible = true; events('boss', null); }
+
+  // ---- spawn ----
+  function addEnemy(kind, type, o) {
+    const e = Object.assign({ kind, obj:make(type), x:0, y:0, z:-70, hp:1, t:rnd(0,9), punch:0, hw:.8, air:false, locked:false, scale:1 }, o);
+    e.maxHp = e.hp; e.obj.position.set(e.x, e.y, e.z);
+    if (!e.air && !e.boss) { const s = new T.Mesh(markerGeo, shadowMat); s.scale.set(2,1,2); s.position.set(e.x,.05,e.z); fxGroup.add(s); e.marker = s; }
+    else if (!e.boss) { const s = new T.Mesh(markerGeo, shadowMat); s.scale.set(1.6,1,1.6); fxGroup.add(s); e.marker = s; }
+    enemies.push(e); return e;
+  }
+  function spawnFlyer(x) {
+    const c = st.cfg, birds = SH.AREAS[c.area].birds;
+    const ghost = c.ghosts && Math.random() < .3;
+    const type = ghost ? 'ghost' : birds[Math.random() * birds.length | 0];
+    const e = addEnemy(ghost ? 'ghost' : 'bird', type, { air:true, x: x ?? rnd(-LIMIT, LIMIT), y:rnd(3, 4.6), z:-66, hp:c.enemyHp * (ghost ? 1.6 : 1), hw:.8, coin: ghost ? 3 : 2, pts: ghost ? 20 : 10 });
+    e.baseX = e.x; if (ghost) e.obj.userData.play(/Flying_Idle/);
+  }
+  function spawnGround() {
+    const c = st.cfg, opts = []; if (c.ostriches) opts.push('ostrich'); if (c.zombies) opts.push('zombie','zombie_green');
+    if (!opts.length) return;
+    const type = opts[Math.random() * opts.length | 0], ost = type === 'ostrich';
+    const e = addEnemy(ost ? 'ostrich' : 'zombie', type, { x:rnd(-LIMIT+.5, LIMIT-.5), z:-68, hp:c.enemyHp * (ost ? 2 : 2.4), hw: ost ? .7 : .75, coin: ost ? 4 : 3, pts: ost ? 25 : 20 });
+    e.baseX = e.x; if (!ost) e.obj.userData.play(/Walk$|\|Walk|Run/);
+  }
+  function freeLane(z) { // wall aur rock kabhi poora rasta band na karein
+    return !hazards.some(h => !h.passed && Math.abs(h.z - z) < 13);
+  }
+  function addHazard(kind, type, o) {
+    const h = Object.assign({ kind, obj:make(type), x:0, y:0, z:-75, hw:1, hl:.6, fall:0 }, o);
+    h.obj.position.set(h.x, h.y, h.z); hazards.push(h); return h;
+  }
+  function spawnRock(x) {
+    if (!freeLane(-75)) return false;
+    const h = addHazard('rock', 'rock', { x: x ?? (Math.random() < .5 ? clamp(car.x + rnd(-1,1), -LIMIT, LIMIT) : rnd(-LIMIT, LIMIT)), y:16, hw:.75, hl:.7, spin:rnd(2,5) });
+    h.marker = new T.Mesh(markerGeo, markerMat); h.marker.scale.set(3,1,3); h.marker.position.set(h.x,.06,h.z); fxGroup.add(h.marker);
+    return true;
+  }
+  function spawnWall() {
+    if (!freeLane(-75)) return false;
+    const block = st.cfg.n >= 12 && Math.random() < .35;
+    const lane = (Math.random() * 3 | 0) - 1;
+    addHazard(block ? 'roadblock' : 'wall', block ? 'roadblock' : 'wall', { x: lane * 2.9, hw: block ? 1.65 : 1.45, hl:.55 });
+    return true;
+  }
+
+  function startBoss(levelNo) {
+    const b = SH.boss(levelNo);
+    const type = 'boss:' + levelNo;
+    const e = addEnemy(b.kind, type, { boss:true, air:!b.ground, x:0, y: b.ground ? 0 : 3, z:-62, hp:b.hp * (st.endless ? 1.1 : 1), hw: b.kind === 'bird' ? 1.5 : 1.7, coin: 30 + levelNo * 2, pts:300, attack:2.2, mode:'enter', name:b.name, ground:b.ground, pattern:0 });
+    if (b.kind === 'ghost') e.obj.userData.play(/Flying_Idle/);
+    if (b.kind === 'brute') e.obj.userData.play(/Walk|Run/);
+    st.boss = e; events('boss', e); events('toast', b.name + ' is here!'); events('music', 'm_boss');
+  }
+
+  // ---- damage ----
+  function sparks(x, y, z, n = 5, power = 7) {
+    const kinds = ['debris_nut','debris_bolt','debris_plate'];
+    for (let i = 0; i < n && debris.length < 60; i++) {
+      const o = make(i === 0 && n > 8 ? 'debris_tire' : kinds[Math.random()*3|0]); o.position.set(x,y,z);
+      debris.push({ obj:o, vx:rnd(-power,power)*.7, vy:rnd(1,power), vz:rnd(-power,power)*.5, life:rnd(.35,.7) });
+    }
+  }
+  function boomAt(x, y, z, size) {
+    const s = new T.Sprite(flashMat.clone()); s.position.set(x,y,z); s.scale.set(size,size,1); fxGroup.add(s);
+    pops.push({ s, t:0, size });
+  }
+  let pops = [];
+  function addCoins(n) { n = Math.round(n * (1 + SH.CARS[S.data.car].bonus)); S.data.coins += n; st.coinsRun += n; return n; }
+
+  function damage(e, amount) {
+    if (e.dead) return;
+    e.hp -= amount; e.punch = .12;
+    sparks(e.x, e.y + 1, e.z, 2, 4);
+    if (e.hp > 0) { SH.audio.sfx('hit'); if (e.boss) events('boss', e); return; }
+    e.dead = true; enemies.splice(enemies.indexOf(e), 1); if (e.marker) fxGroup.remove(e.marker);
+    st.score += e.pts; addCoins(e.coin);
+    sparks(e.x, e.y + 1, e.z, e.boss ? 24 : 7, e.boss ? 13 : 7); boomAt(e.x, e.y + 1, e.z, e.boss ? 9 : 2.6);
+    SH.audio.sfx(e.boss ? 'boom' : 'kill');
+    if (e.boss) {
+      release(e.obj); st.boss = null; events('boss', null); S.progress('boss'); vibrate(120);
+      if (st.endless) { st.nextBossKills = st.kills + 35; events('toast', 'Boss down! +' + e.pts); events('music', SH.AREAS[st.cfg.area].music); }
+      else { st.bossDone = true; st.endT = 1.4; }
+    } else {
+      st.kills++;
+      S.progress(e.air ? 'fly' : 'ground');
+      if (e.obj.userData.mixer && e.kind === 'zombie') { e.obj.userData.play(/Death/, true); dying.push({ obj:e.obj, z:e.z, life:.9 }); }
+      else dying.push({ obj:e.obj, z:e.z, life:.45, tumble:true });
+    }
+    events('hud');
+  }
+  function vibrate(ms) { if (S.data.vib && navigator.vibrate) try { navigator.vibrate(ms); } catch (e) {} }
+  function hurt() {
+    if (!st.running || st.invul > 0 || st.shield > 0 || st.over) return false;
+    st.lives--; st.hitsTaken++; st.invul = 1.4; SH.audio.sfx('hurt'); vibrate(90); events('hurt'); events('hud');
+    sparks(car.x, 1.2, 0, 8, 6);
+    if (st.lives <= 0) finish(false);
+    return true;
+  }
+  function finish(win) {
+    if (st.over) return;
+    st.over = true; st.running = false; st.firing = false; flash.visible = false; car.body.visible = true; shieldMesh.visible = false;
+    const res = { win, level:st.level, endless:st.endless, score:st.score, kills:st.kills, coins:st.coinsRun, stars:0, gift:null, record:false };
+    if (st.endless) {
+      if (st.score > S.data.best) { S.data.best = st.score; res.record = true; }
+      S.progress('endless', st.score, true);
+    } else if (win) {
+      res.coins += addCoins(30 + st.level * 3);
+      res.stars = st.hitsTaken === 0 ? 3 : st.hitsTaken === 1 ? 2 : 1;
+      S.data.stars[st.level] = Math.max(S.data.stars[st.level] || 0, res.stars);
+      S.data.unlocked = Math.max(S.data.unlocked, Math.min(SH.CONFIG.LEVELS, st.level + 1));
+      const k = Math.random() * 3 | 0; S.data.pw[k] = Math.min(99, S.data.pw[k] + 1); res.gift = SH.POWERS[k].name;
+      S.progress('level');
+    }
+    S.write(); st.result = res;
+    events('boss', null); events('end', res);
+  }
+
+  // ---- input ----
+  function steerBy(dx) { if (st.running) car.tx = clamp(car.tx + dx, -LIMIT, LIMIT); }
+  function usePower(i) {
+    if (!st.running || S.data.pw[i] < 1) return false;
+    if (i === 2 && st.lives >= st.maxLives) { events('toast','Lives are already full'); return false; }
+    if (i === 0 && st.shield > 0) return false;
+    S.data.pw[i]--; 
+    if (i === 0) { st.shield = 7; events('toast','Shield on'); SH.audio.sfx('pickup'); }
+    if (i === 2) { st.lives++; events('toast','+1 life'); SH.audio.sfx('pickup'); }
+    if (i === 1) {
+      events('toast','Rocket strike!'); SH.audio.sfx('boom'); vibrate(80);
+      for (const e of [...enemies]) if (e.z > -70) { boomAt(e.x, e.y+1, e.z, 4); damage(e, e.boss ? 14 : 99); }
+      for (const h of [...hazards]) if (h.z > -60 && h.z < 0) { boomAt(h.x, 1, h.z, 4); sparks(h.x,1,h.z,6); removeHazard(h); }
+    }
+    S.progress('power'); S.write(); events('hud'); return true;
+  }
+  function removeHazard(h) { const i = hazards.indexOf(h); if (i < 0) return; hazards.splice(i,1); release(h.obj); if (h.marker) fxGroup.remove(h.marker); }
+
+  function shoot() {
+    const gun = SH.GUNS[car.gunIndex];
+    st.cool = gun.rate; st.heat += .082; if (st.heat >= 1) { st.heat = 1; st.hot = true; events('toast','Gun overheated!'); }
+    let best = null, bd = 1e9;
+    for (const e of enemies) {
+      if (e.z > 0 || e.z < -58) continue;
+      const d = -e.z + Math.abs(e.x - car.x) * 1.6 + (e.boss ? 14 : 0);
+      if (d < bd) { bd = d; best = e; }
+    }
+    const o = make('bullet'); o.position.set(car.x, car.muzzle.y, car.muzzle.z);
+    bullets.push({ obj:o, target:best, x:car.x });
+    SH.audio.sfx('shot');
+  }
+
+  // ---- update ----
+  const aim = new T.Vector3(), dir = new T.Vector3(), Z = new T.Vector3(0,0,-1);
+  function update(dt) {
+    // asraat hamesha chalte hain
+    for (let i = debris.length - 1; i >= 0; i--) { const d = debris[i]; d.vy -= 22 * dt; const p = d.obj.position; p.x += d.vx*dt; p.y = Math.max(.1, p.y + d.vy*dt); p.z += d.vz*dt; d.obj.rotation.x += 9*dt; d.obj.rotation.y += 7*dt; if ((d.life -= dt) < 0) { release(d.obj); debris.splice(i,1); } }
+    for (let i = pops.length - 1; i >= 0; i--) { const p = pops[i]; p.t += dt; const k = p.t / .28; p.s.scale.setScalar(p.size * (.5 + k)); p.s.material.opacity = Math.max(0, 1 - k); if (k >= 1) { fxGroup.remove(p.s); p.s.material.dispose(); pops.splice(i,1); } }
+    for (let i = dying.length - 1; i >= 0; i--) { const d = dying[i]; d.life -= dt; if (st.cfg) d.obj.position.z += st.cfg.speed * dt; const u = d.obj.userData; if (u.mixer) u.mixer.update(dt); if (d.tumble) { d.obj.rotation.x += 10*dt; d.obj.scale.multiplyScalar(Math.max(0, 1 - 2.5*dt)); } if (d.life < 0) { release(d.obj); dying.splice(i,1); } }
+    if (!st.running) return;
+
+    st.time += dt;
+    if (st.endless) {
+      if ((st.areaTimer -= dt) < 0 && !st.boss) { st.areaTimer = 75; const next = (W.area + 1) % 3; W.setArea(next); events('toast', SH.AREAS[next].name); events('music', SH.AREAS[next].music); }
+      st.cfg = endlessCfg();
+    }
+    const c = st.cfg, speed = c.speed;
+    W.update(speed * dt);
+
+    // car
+    const h = SH.CARS[car.carIndex].handling;
+    const prev = car.x, step = h * dt, diff = car.tx - car.x;
+    car.x += Math.abs(diff) <= step ? diff : Math.sign(diff) * step;
+    const vx = (car.x - prev) / Math.max(dt, 1e-4);
+    car.group.position.x = car.x;
+    car.body.rotation.z += (-vx * .008 - car.body.rotation.z) * Math.min(1, dt*10);
+    car.body.rotation.y += (-vx * .014 - car.body.rotation.y) * Math.min(1, dt*10);
+    car.body.position.y = Math.abs(Math.sin(st.time * 17)) * .025;
+    for (const w of car.wheels) w.rotation.x -= speed * dt / .55;
+    st.invul -= dt; st.shield -= dt;
+    car.body.visible = st.invul <= 0 || st.shield > 0 || Math.floor(st.invul * 12) % 2 === 0;
+    shieldMesh.visible = st.shield > 1.5 || (st.shield > 0 && Math.floor(st.shield * 8) % 2 === 0);
+
+    // gun
+    st.cool -= dt;
+    st.heat = Math.max(0, st.heat - dt * (st.firing && !st.hot ? .19 : .45));
+    if (st.hot && st.heat < .3) st.hot = false;
+    if (st.firing && !st.hot && st.cool <= 0) shoot();
+    flash.visible = st.firing && st.cool > SH.GUNS[car.gunIndex].rate - .06;
+    if (flash.visible) { flash.scale.setScalar(rnd(1,1.5)); car.gun.position.z = .2; } else car.gun.position.z += (.1 - car.gun.position.z) * Math.min(1, dt*20);
+
+    // boss / goal
+    if (!st.boss && !st.bossDone) {
+      if (!st.endless && st.kills >= c.goal) startBoss(st.level);
+      else if (st.endless && st.kills >= st.nextBossKills) startBoss(1 + (Math.random() * 9 | 0) + W.area * 10);
+    }
+    // spawn
+    const t = st.timers;
+    if (!st.boss && !st.bossDone) {
+      if ((t.fly -= dt) <= 0) { t.fly = c.flyEvery * rnd(.8,1.25); spawnFlyer(); }
+      if (c.groundEvery && (t.ground -= dt) <= 0) { t.ground = c.groundEvery * rnd(.8,1.3); spawnGround(); }
+      if ((t.rock -= dt) <= 0) t.rock = spawnRock() ? c.rockEvery * rnd(.8,1.3) : .5;
+      if (c.wallEvery && (t.wall -= dt) <= 0) t.wall = spawnWall() ? c.wallEvery * rnd(.8,1.3) : .7;
+    }
+    if (!st.bossDone && (t.box -= dt) <= 0) {
+      t.box = st.lives < st.maxLives ? 13 : 24;
+      if (freeLane(-72)) { const o = make('lifebox'); const x = rnd(-LIMIT+.5, LIMIT-.5); o.position.set(x,.2,-72); pickups.push({ obj:o, x, z:-72 }); } else t.box = 1;
+    }
+
+    // enemies
+    for (const e of [...enemies]) {
+      if (e.dead || st.over) continue;
+      e.t += dt; const u = e.obj.userData; if (u.mixer) u.mixer.update(dt);
+      if (e.boss) updateBoss(e, dt);
+      else if (e.air) {
+        e.z += (speed * .55 + 6) * dt;
+        if (!e.locked && e.z > -30) { e.locked = true; e.tx = clamp(car.x + rnd(-.4,.4), -LIMIT, LIMIT); e.obj.userData.type === 'ghost' && e.obj.userData.play(/Fast_Flying/); }
+        if (e.locked) { e.x += (e.tx - e.x) * Math.min(1, dt*2.4); e.y += (1 - e.y) * Math.min(1, dt*1.7); }
+        else if (e.kind === 'ghost') e.x = clamp(e.baseX + Math.sin(e.t*2.2) * 2, -LIMIT, LIMIT);
+      } else if (e.kind === 'ostrich') {
+        e.z += (speed + 5) * .82 * dt; e.x = clamp(e.baseX + Math.sin(e.t*3) * 1.5, -LIMIT, LIMIT);
+        e.y = Math.abs(Math.sin(e.t*11)) * .35;
+      } else e.z += (speed * .92) * dt;
+      const p = e.obj.position; p.set(e.x, e.y, e.z);
+      if (e.kind === 'bird' && !e.boss) { p.y += Math.sin(e.t*7)*.18; e.obj.rotation.z = Math.sin(e.t*9)*.22; e.obj.rotation.x = e.locked ? .45 : .15; }
+      if (e.kind === 'ostrich' && !e.boss) { e.obj.rotation.z = Math.sin(e.t*11)*.12; e.obj.rotation.x = .12; }
+      e.punch -= dt; e.obj.scale.setScalar(e.punch > 0 ? 1.12 : 1);
+      if (e.marker) e.marker.position.set(e.x, .05, e.z);
+      if (!e.boss) {
+        if (Math.abs(e.z) < CAR_HL && Math.abs(e.x - car.x) < CAR_HW + e.hw - .2 && e.y < 2.6) {
+          hurt(); if (st.over) return;
+          enemies.splice(enemies.indexOf(e),1); release(e.obj); if (e.marker) fxGroup.remove(e.marker); sparks(e.x, 1, e.z, 6); SH.audio.sfx('crash');
+        } else if (e.z > 6) { enemies.splice(enemies.indexOf(e),1); release(e.obj); if (e.marker) fxGroup.remove(e.marker); }
+      }
+    }
+    if (st.over) return;
+
+    // bullets
+    for (const b of [...bullets]) {
+      const p = b.obj.position, e = b.target && !b.target.dead && enemies.includes(b.target) ? b.target : null;
+      if (e) aim.set(e.x, e.y + (e.boss ? e.obj.userData.size?.y * .45 || 2 : .8), e.z); else aim.set(b.x, p.y, -80);
+      dir.subVectors(aim, p); const d = dir.length(), mv = 85 * dt;
+      let gone = false;
+      if (d <= mv + (e ? e.hw * .5 : .5)) { gone = true; if (e) damage(e, SH.GUNS[car.gunIndex].dmg + SH.CARS[car.carIndex].dmg); }
+      else { dir.divideScalar(d); p.addScaledVector(dir, mv); b.obj.quaternion.setFromUnitVectors(Z, dir); }
+      if (gone || p.z < -75 || p.z > 5) { bullets.splice(bullets.indexOf(b),1); release(b.obj); }
+      if (st.over) return;
+    }
+
+    // hazards
+    for (const hz of [...hazards]) {
+      hz.z += (hz.vz ?? speed) * dt;
+      if (hz.kind === 'rock') {
+        if (hz.y > .15) { hz.vy = (hz.vy || 0) - 30 * dt; if (hz.z > (hz.fallAt ?? -50)) hz.y = Math.max(.15, hz.y + hz.vy * dt); else hz.vy = 0; if (hz.y <= .15) { sparks(hz.x, .3, hz.z, 4, 4); if (hz.z > -35) SH.audio.sfx('crash'); } }
+        else hz.obj.children[0].rotation.x += dt * (hz.spin || 2);
+        if (hz.marker) { hz.marker.position.z = hz.z; hz.marker.scale.x = hz.marker.scale.z = 2.6 + Math.sin(st.time*10)*.4; }
+      }
+      hz.obj.position.set(hz.x, hz.y, hz.z);
+      if (Math.abs(hz.z) < CAR_HL + hz.hl - .2 && Math.abs(hz.x - car.x) < CAR_HW + hz.hw - .2 && hz.y < 2) {
+        const took = hurt(); if (st.over) return;
+        if (took || st.shield > 0) { sparks(hz.x, 1, hz.z, 8); SH.audio.sfx('crash'); removeHazard(hz); continue; }
+      }
+      if (hz.z > 3) hz.passed = true;
+      if (hz.z > 6) removeHazard(hz);
+    }
+
+    // boxes
+    for (const k of [...pickups]) {
+      k.z += speed * dt; k.obj.position.z = k.z; k.obj.children[0].rotation.y += dt * 2.5;
+      const got = Math.abs(k.z) < CAR_HL + .5 && Math.abs(k.x - car.x) < CAR_HW + .7;
+      if (got) {
+        if (st.lives < st.maxLives) { st.lives++; events('toast','+1 life'); } else events('toast','+' + addCoins(10) + ' coins');
+        SH.audio.sfx('pickup'); S.progress('box'); S.write(); events('hud');
+      }
+      if (got || k.z > 7) { pickups.splice(pickups.indexOf(k),1); release(k.obj); }
+    }
+
+    if (st.bossDone && (st.endT -= dt) <= 0) finish(true);
+    events('frame');
+  }
+
+  function updateBoss(e, dt) {
+    const enraged = e.hp < e.maxHp * .5;
+    const baseZ = e.ground ? -23 : -21, baseY = e.ground ? 0 : 2.4;
+    if (e.mode === 'enter') { e.z += 22 * dt; if (e.z >= baseZ) { e.z = baseZ; e.mode = 'fight'; } }
+    else if (e.mode === 'fight') {
+      e.x += (Math.sin(e.t * (enraged ? 1.3 : .9)) * 3.3 - e.x) * Math.min(1, dt*2);
+      e.y = baseY + (e.ground ? 0 : Math.sin(e.t*2.5) * .5);
+      if ((e.attack -= dt) <= 0) {
+        e.attack = Math.max(1.5, 3 - st.cfg.n * .03) * (enraged ? .75 : 1);
+        const n = e.pattern++ % 4;
+        if (n === 1 && st.cfg.n >= 4) { // do lane, ek khali
+          const gap = (Math.random()*3|0) - 1;
+          for (const lane of [-1,0,1]) if (lane !== gap) throwRock(lane * 3, e);
+        } else if (n === 2 && st.cfg.n >= 2) { // jhapatta
+          e.mode = 'warn'; e.wait = 1; e.tx = car.x; e.strike = new T.Mesh(markerGeo, strikeMat); e.strike.scale.set(4,1,30); e.strike.position.set(e.tx,.07,-9); fxGroup.add(e.strike);
+          if (e.kind === 'brute') e.obj.userData.play(/Idle|Punch/);
+        } else if (n === 3 && e.kind !== 'ostrich') { spawnFlyer(-3); spawnFlyer(3); }
+        else throwRock(clamp(car.x, -LIMIT, LIMIT), e);
+      }
+    } else if (e.mode === 'warn') {
+      e.x += (e.tx - e.x) * Math.min(1, dt*5);
+      if ((e.wait -= dt) <= 0) { e.mode = 'charge'; e.struck = false; if (e.kind === 'brute') e.obj.userData.play(/Run|Walk/); if (e.kind === 'ghost') e.obj.userData.play(/Headbutt|Fast/); }
+    } else if (e.mode === 'charge') {
+      e.z += 30 * dt; e.y += (0 - e.y) * Math.min(1, dt*5);
+      if (!e.struck && e.z > -3 && Math.abs(e.x - car.x) < CAR_HW + e.hw - .5) { e.struck = true; hurt(); if (st.over) return; }
+      if (e.z >= -2) { e.mode = 'back'; if (e.strike) { fxGroup.remove(e.strike); e.strike = null; } if (e.kind === 'ghost') e.obj.userData.play(/Flying_Idle/); }
+    } else if (e.mode === 'back') {
+      e.z -= 22 * dt; e.y += (baseY - e.y) * Math.min(1, dt*3); if (e.z <= baseZ) { e.z = baseZ; e.mode = 'fight'; }
+    }
+    if (e.kind === 'bird') { e.obj.rotation.z = Math.sin(e.t*6)*.16; e.obj.rotation.x = e.mode === 'charge' ? .5 : .1; }
+    if (e.kind === 'ostrich') { e.obj.rotation.z = Math.sin(e.t*9)*.07; e.y = Math.abs(Math.sin(e.t*(e.mode === 'charge' ? 14 : 8))) * .3; }
+    if (e.dead && e.strike) fxGroup.remove(e.strike);
+  }
+  function throwRock(x, e) {
+    const h = addHazard('rock', 'rock', { x, z:e.z + 2, y:5, hw:.75, hl:.7, spin:6, fallAt:-99, vz: 17 + st.cfg.n * .2 });
+    h.marker = new T.Mesh(markerGeo, markerMat); h.marker.scale.set(3,1,3); h.marker.position.set(x,.06,h.z); fxGroup.add(h.marker);
+  }
+
+  return { init, setShadows, equip, assetsFor, start, stop, update, steerBy, usePower, state:st, car,
+    set firing(v) { st.firing = v && st.running; },
+    set targetX(v) { car.tx = clamp(v, -LIMIT, LIMIT); },
+    get lists() { return { enemies, hazards, bullets, pickups, debris }; },
+    pause(v) { if (!st.over && st.cfg) { st.running = !v; if (v) st.firing = false; } } };
+})();

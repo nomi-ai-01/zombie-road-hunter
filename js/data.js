@@ -1,0 +1,83 @@
+'use strict';
+const SH = window.SH = {};
+SH.CONFIG = {
+  TITLE: 'Sky Hunter Rally',
+  GD_GAME_ID: '',          // GameDistribution se mili Game ID yahan paste karein. Khali = ads band.
+  SAVE_KEY: 'shr_save_v3',
+  LEVELS: 30,
+  ROAD_LIMIT: 4.3
+};
+
+// props: [model, height in metres, weight]
+SH.AREAS = [
+  { id:'desert', name:'Desert', sky:['#3f7fd0','#a9d3f2','#f4c58a'], fog:0xf0c089, ground:0xd9a866, music:'m_desert',
+    birds:['bird_vulture','bird_hawk'], deco:['Desert'],
+    near:[['n_cactus_tall',3.2,5],['n_cactus_short',1.6,5],['n_rock_largeA',1.2,3],['n_stone_tallC',2.6,2],['a_Barrel',1.2,1],['a_Wheels_Stack',1.3,1],['a_Traffic_Cone',.9,1],['s_tent',2,1],['n_campfire_stones',.6,1],['a_Town_Sign',6,1],['a_Pipes',.9,1]],
+    far:[['deadtrees',7,3],['n_rock_tallA',7,3],['n_rock_tallC',9,3],['n_cliff_block_rock',6,2],['a_Water_Tower',11,1],['a_Container_Red',2.8,1],['n_tree_palm',6,1]],
+    tint:{ leaf:0x4f9444, stone:0xb98250 }, backdrop:'n_rock_tallC' },
+  { id:'jungle', name:'Jungle', sky:['#1f6f8f','#7fc4c0','#cfe8b8'], fog:0xb7d9ae, ground:0x3f7f38, music:'m_jungle',
+    birds:['bird_owl','bird_hawk'],
+    near:[['n_plant_bushLarge',1.5,5],['n_plant_bushDetailed',1.3,5],['n_grass_large',.9,6],['n_flower_redA',.8,3],['n_mushroom_red',.8,2],['n_log_large',1,2],['n_rock_largeB',1.4,2],['s_fence',1.1,1],['n_log_stack',1.2,1]],
+    far:[['n_tree_palmDetailedTall',8,5],['n_tree_palmDetailedShort',5.5,4],['n_tree_tall',8,3],['n_tree_oak',7,3],['n_tree_default',6,3],['jungletrees',8,3]],
+    tint:{ leaf:0x2f9a4a, stone:null }, backdrop:'mountain' },
+  { id:'snow', name:'Snow', sky:['#4a6b9c','#a8c0dc','#e8eef6'], fog:0xdbe6f2, ground:0xeef3fa, music:'m_snow',
+    birds:['bird_snowyowl','bird_swan','bird_penguin'],
+    near:[['n_stone_largeA',1.3,4],['g_rocks',1.2,2],['n_log_large',1,2],['n_log_stack',1.2,1],['s_fence',1.1,2],['s_tent',2,1],['n_campfire_stones',.6,1],['a_Street_Light',4.5,2],['a_Container_Green',2.8,1]],
+    far:[['n_tree_pineTallA',8,5],['n_tree_pineRoundC',6,4],['n_tree_pineDefaultB',7,4],['pines',9,3],['g_pine',7,3],['n_rock_tallA',7,1]],
+    tint:{ leaf:0xb9d8d2, stone:0xbfccdd }, backdrop:'cabin' }
+];
+
+// front: model ka aage wala rukh (radians se ghuma kar -z karna)
+SH.CARS = [
+  { id:'car_wrangler', name:'Wrangler',   price:0,    yaw:Math.PI,    lives:3, handling:11,   bonus:0,   dmg:0 },
+  { id:'car_stylized', name:'Sun Runner', price:250,  yaw:Math.PI/2,  lives:3, handling:13,   bonus:.05, dmg:0 },
+  { id:'car_adventure',name:'Adventurer', price:600,  yaw:Math.PI,    lives:4, handling:11.5, bonus:.1,  dmg:0 },
+  { id:'car_offroad',  name:'Rally Beast',price:1000, yaw:Math.PI,    lives:4, handling:13,   bonus:.15, dmg:0 },
+  { id:'car_soviet',   name:'Old Soldier',price:1500, yaw:-Math.PI/2, lives:5, handling:11,   bonus:.15, dmg:.15 },
+  { id:'car_renegade', name:'Renegade',   price:2100, yaw:Math.PI,    lives:4, handling:14.5, bonus:.25, dmg:.15 },
+  { id:'car_willys',   name:'War Horse',  price:2800, yaw:Math.PI/2,  lives:5, handling:13.5, bonus:.35, dmg:.3 }
+];
+SH.GUNS = [
+  { model:'gun1', name:'Pop Blaster',  dmg:1.0, rate:.22, cost:0 },
+  { model:'gun2', name:'Twin Shot',    dmg:1.35,rate:.20, cost:200 },
+  { model:'gun3', name:'Road Blaster', dmg:1.7, rate:.185,cost:450 },
+  { model:'gun4', name:'Sky Cannon',   dmg:2.15,rate:.17, cost:800 },
+  { model:'gun5', name:'Hunter X',     dmg:2.7, rate:.155,cost:1300 }
+];
+SH.POWERS = [ {name:'Shield',price:60}, {name:'Rocket',price:90}, {name:'Repair',price:70} ];
+
+SH.MISSIONS = [
+  { id:'fly',   text:'Shoot down {n} flyers',            n:25, reward:80 },
+  { id:'ground',text:'Stop {n} ground enemies',          n:10, reward:80 },
+  { id:'level', text:'Clear {n} levels',                 n:2,  reward:120 },
+  { id:'box',   text:'Collect {n} green boxes',          n:2,  reward:90 },
+  { id:'power', text:'Use {n} power-ups',                n:3,  reward:70 },
+  { id:'boss',  text:'Defeat {n} bosses',                n:1,  reward:100 },
+  { id:'endless',text:'Score {n} points in endless mode',n:1000,reward:150 }
+];
+
+SH.level = function (n) {
+  const area = Math.floor((n - 1) / 10) % 3;
+  return {
+    n, area,
+    goal: 12 + Math.floor(n * 1.1),
+    speed: 16 + n * .34,
+    flyEvery: Math.max(.8, 1.75 - n * .032),
+    groundEvery: n < 2 ? 0 : Math.max(2.6, 6.2 - n * .12),
+    rockEvery: Math.max(2.2, 5.2 - n * .1),
+    wallEvery: n < 3 ? 0 : Math.max(4, 9 - n * .16),
+    ghosts: n >= 3, ostriches: n >= 2, zombies: n >= 4,
+    enemyHp: 1 + Math.floor((n - 1) / 8) * .6
+  };
+};
+
+SH.boss = function (n) {
+  const area = Math.floor((n - 1) / 10) % 3;
+  const hp = 28 + n * 4;
+  if (n % 10 === 0) return { kind:'brute', model:'brute', name:['Desert Titan','Jungle Titan','Frost Titan'][area], h:6.2, hp:hp*1.35, ground:true };
+  return [
+    { kind:'bird',   model:SH.AREAS[area].birds[0], name:'Giant Raptor', h:4.6, hp, ground:false },
+    { kind:'ghost',  model:'ghost',   name:'Phantom King', h:4.4, hp, ground:false },
+    { kind:'ostrich',model:'ostrich', name:'Mad Ostrich',  h:6,   hp, ground:true }
+  ][(n - 1) % 3];
+};

@@ -1,1 +1,317 @@
-hi
+'use strict';
+(() => {
+  const T = THREE, S = SH.save, G = SH.game, W = SH.world, A = SH.assets, au = SH.audio;
+  const $ = id => document.getElementById(id);
+  const screen = $('screen'), hud = $('hud');
+  const state = { view:'loading', garageCar:0, lastLevel:1, endless:false, busy:false, adPaused:false };
+
+  // ---- renderer ----
+  let R;
+  try { R = new T.WebGLRenderer({ antialias:true, powerPreference:'high-performance' }); }
+  catch (e) { $('loading').innerHTML = '<p>Your browser could not start 3D graphics (WebGL).<br>Please update the browser and try again.</p>'; return; }
+  R.outputEncoding = T.sRGBEncoding; $('stage').append(R.domElement);
+  const scene = new T.Scene(), camera = new T.PerspectiveCamera(60, 1, .5, 260);
+  scene.add(new T.HemisphereLight(0xffffff, 0x8a6a50, .72));
+  const sun = new T.DirectionalLight(0xfff0d0, .62); sun.position.set(7, 16, 9); scene.add(sun);
+  Object.assign(sun.shadow.camera, { left:-12, right:12, top:14, bottom:-30, near:1, far:60 }); sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -.0015;
+  W.init(scene);
+
+  let low = false, shadows = false;
+  function applyQuality(force) {
+    const q = S.data.quality;
+    low = force ?? (q === 'low');
+    shadows = !low;
+    R.setPixelRatio(Math.min(window.devicePixelRatio || 1, low ? 1 : 1.6));
+    R.shadowMap.enabled = shadows; sun.castShadow = shadows;
+    scene.traverse(o => { if (o.material) o.material.needsUpdate = true; });
+    resize();
+  }
+  function resize() {
+    const w = window.innerWidth || 1, h = window.innerHeight || 1;
+    R.setSize(w, h, false); camera.aspect = w / h;
+    camera.fov = Math.max(52, Math.min(82, 2 * Math.atan(.36 / camera.aspect) * 180 / Math.PI));
+    camera.updateProjectionMatrix();
+  }
+  window.addEventListener('resize', resize);
+
+  // ---- garage scene ----
+  const gScene = new T.Scene(); gScene.background = new T.Color(0x18213d).convertSRGBToLinear();
+  gScene.add(new T.HemisphereLight(0xffffff, 0x40385a, 1));
+  const gl = new T.DirectionalLight(0xffffff, .9); gl.position.set(4, 8, 6); gScene.add(gl);
+  const gCam = new T.PerspectiveCamera(40, 1, .1, 100), turn = new T.Group(); gScene.add(turn);
+  let podium = false;
+  async function showGarageCar(i) {
+    const c = SH.CARS[i];
+    await A.need([c.id, SH.GUNS[S.data.gun].model, 'ground']);
+    if (state.view !== 'garage' || state.garageCar !== i) return;
+    turn.clear();
+    const tpl = A.template(c.id, { length:3.7, yaw:c.yaw, std:true, wheels:true });
+    turn.add(A.instance(tpl));
+    const gun = A.instance(A.template(SH.GUNS[S.data.gun].model, { length:1.25 + S.data.gun * .1 })); gun.position.set(0, tpl.size.y - .06, .1); turn.add(gun);
+    const floor = new T.Mesh(A.template('ground', { length:1 }).parts[0].geo, new T.MeshLambertMaterial({ color:new T.Color(0x39467a).convertSRGBToLinear() })); floor.scale.set(6.5,1,6.5); floor.position.y = -.02; turn.add(floor);
+  }
+
+  // ---- helpers ----
+  let toastT = 0;
+  function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 1600); }
+  SH.onMission = m => { toast(`Mission complete! +${m.reward} coins`); au.sfx('pickup'); };
+  const coins = () => S.data.coins.toLocaleString('en-US');
+  const wallet = () => `<div class="wallet">● ${coins()} coins</div>`;
+  function show(view, html, dim, actions = {}) {
+    state.view = view; state.actions = actions;
+    screen.className = (dim ? 'dim ' : '') + 'v-' + view; screen.innerHTML = html; screen.scrollTop = 0;
+    hud.hidden = !['play','pause'].includes(view);
+  }
+  screen.addEventListener('click', e => {
+    const b = e.target.closest('[data-a]'); if (!b || b.disabled) return;
+    au.unlock(); au.sfx('click');
+    const [name, arg] = b.dataset.a.split(':');
+    const fn = state.actions[name] || common[name];
+    if (fn) fn(arg === undefined ? undefined : +arg);
+  });
+  const btn = (a, label, cls = '', off = false) => `<button class="btn ${cls}" data-a="${a}"${off ? ' disabled' : ''}>${label}</button>`;
+  const common = { home:() => home(), levels:() => levels(), garage:() => garage(), missions:() => missions(), settings:() => settings(), help:() => help(), credits:() => credits() };
+
+  // ---- loading ----
+  async function loading(names, label) {
+    const el = $('loading'); let shown = false;
+    const timer = setTimeout(() => { shown = true; el.hidden = false; }, 150);
+    el.querySelector('p').textContent = label;
+    try { await A.need(names, p => { el.querySelector('b').style.width = Math.round(p * 100) + '%'; }); clearTimeout(timer); el.hidden = true; return true; }
+    catch (e) {
+      clearTimeout(timer); el.hidden = false; console.warn(e);
+      el.querySelector('p').innerHTML = 'Could not download the game files.<br>Check your connection.<br><br><button class="btn" id="retry">Try again</button>';
+      await new Promise(res => $('retry').onclick = res);
+      el.querySelector('p').textContent = label;
+      return loading(names, label);
+    }
+  }
+
+  // ---- screens ----
+  const menuAssets = () => [SH.CARS[S.data.car].id, SH.GUNS[S.data.gun].model, ...W.assetsFor(SH.level(S.data.unlocked).area)];
+  async function home() {
+    if (state.busy) return;
+    G.stop(); $('bossbar').hidden = true;
+    state.busy = true; show('loading', '', false); await loading(menuAssets(), 'Loading…'); state.busy = false;
+    W.setArea(SH.level(S.data.unlocked).area); G.equip(); au.music('m_menu');
+    show('home', `${wallet()}<h1>SKY HUNTER<br>RALLY</h1>
+      <div class="push"></div>
+      ${btn('play', S.data.unlocked > 1 ? `▶ PLAY · LEVEL ${S.data.unlocked}` : '▶ PLAY')}
+      <div class="row">${btn('levels','Levels','alt small')}${btn('garage','Garage','alt small')}${btn('missions','Missions','alt small')}</div>
+      <div class="row">${btn('endless', '∞ Endless','alt small')}${btn('help','How to play','alt small')}${btn('settings','Settings','alt small')}</div>
+      <p class="muted">Best endless score: ${S.data.best.toLocaleString('en-US')}</p>`, false,
+      { play:() => startRun(S.data.unlocked, false), endless:() => startRun(1, true) });
+  }
+  function levels() {
+    let cells = '';
+    for (let i = 1; i <= SH.CONFIG.LEVELS; i++) {
+      const open = i <= S.data.unlocked, st = S.data.stars[i] || 0;
+      cells += `<button data-a="go:${i}"${open ? '' : ' disabled'} aria-label="Level ${i}${open ? '' : ' locked'}">${open ? i : '🔒'}<small>${'★'.repeat(st)}</small></button>`;
+    }
+    show('levels', `${wallet()}<h2>LEVELS</h2><p class="muted">1–10 Desert · 11–20 Jungle · 21–30 Snow</p><div class="levels">${cells}</div>${btn('home','Back','alt')}`, true, { go:i => startRun(i, false) });
+  }
+  function garage(sel) {
+    const i = state.garageCar = sel ?? (state.view === 'garage' ? state.garageCar : S.data.car);
+    const c = SH.CARS[i], owned = S.data.cars.includes(i), using = S.data.car === i;
+    const g = SH.GUNS[S.data.gun], next = SH.GUNS[S.data.gun + 1];
+    const keep = screen.scrollTop, same = state.view === 'garage';
+    show('garage', `${wallet()}<h2>GARAGE</h2><div style="height:30vh" aria-hidden="true"></div>
+      <div class="card"><div class="line">${btn('car:' + ((i + SH.CARS.length - 1) % SH.CARS.length), '◀','alt small')}<div style="text-align:center"><b>${c.name}</b><div class="muted">${i + 1} / ${SH.CARS.length}</div></div>${btn('car:' + ((i + 1) % SH.CARS.length), '▶','alt small')}</div>
+      <div class="line"><span>Lives</span><span>${'♥'.repeat(c.lives)}</span></div><div class="line"><span>Steering</span><span>${c.handling}</span></div>
+      <div class="line"><span>Coin bonus</span><span>+${Math.round(c.bonus*100)}%</span></div><div class="line"><span>Extra damage</span><span>+${c.dmg}</span></div>
+      ${using ? btn('none','Selected ✓','',true) : owned ? btn('use','Drive this car') : btn('buy', `Unlock · ${c.price}`, '', S.data.coins < c.price)}</div>
+      <div class="card"><div class="line"><span>Gun: <b>${g.name}</b><div class="muted">Level ${S.data.gun + 1} · damage ${g.dmg}</div></span>${next ? btn('gunup', `Upgrade · ${next.cost}`, 'small', S.data.coins < next.cost) : btn('none','MAX','small',true)}</div></div>
+      <div class="card">${SH.POWERS.map((p, k) => `<div class="line"><span>${p.name} <span class="muted">you have ${S.data.pw[k]}</span></span>${btn('pw:' + k, `Buy · ${p.price}`, 'small', S.data.coins < p.price || S.data.pw[k] >= 99)}</div>`).join('')}</div>
+      ${btn('home','Back','alt')}`, false, {
+      car:k => { state.garageCar = k; garage(k); },
+      use:() => { S.data.car = i; S.write(); garage(i); },
+      buy:() => { if (!S.data.cars.includes(i) && S.data.coins >= c.price) { S.data.coins -= c.price; S.data.cars.push(i); S.data.car = i; S.write(); au.sfx('pickup'); } garage(i); },
+      gunup:() => { if (next && S.data.coins >= next.cost) { S.data.coins -= next.cost; S.data.gun++; S.write(); au.sfx('pickup'); } garage(i); },
+      pw:k => { const p = SH.POWERS[k]; if (S.data.coins >= p.price && S.data.pw[k] < 99) { S.data.coins -= p.price; S.data.pw[k]++; S.write(); au.sfx('pickup'); } garage(i); },
+      home:() => home()
+    });
+    if (same) screen.scrollTop = keep;
+    showGarageCar(i).catch(() => toast('Could not load this car. Check your connection.'));
+  }
+  function missions() {
+    const list = S.missions().map(m => `<div class="card"><div class="line"><span>${m.text.replace('{n}', m.n)}</span><span style="color:#ffd54a">+${m.reward}</span></div>
+      <i class="bar"><b style="width:${Math.round(100 * m.entry.v / m.n)}%"></b></i><div class="muted">${m.entry.done ? 'Done ✓ reward added' : `${m.entry.v} / ${m.n}`}</div></div>`).join('');
+    show('missions', `${wallet()}<h2>DAILY MISSIONS</h2>${list}<p class="muted">New missions every day.</p>${btn('home','Back','alt')}`, true);
+  }
+  function settings(from) {
+    if (from) state.settingsFrom = from; else if (!['settings','credits'].includes(state.view)) state.settingsFrom = state.view;
+    const d = S.data, back = () => state.settingsFrom === 'pause' ? pause() : home();
+    const line = (label, a, val) => `<div class="line"><span>${label}</span>${btn(a, val, 'small alt')}</div>`;
+    show('settings', `<div class="mid"><h2>SETTINGS</h2><div class="card">
+      ${line('Music','music', d.music ? 'On' : 'Off')}${line('Sound effects','sfx', d.sfx ? 'On' : 'Off')}${line('Vibration','vib', d.vib ? 'On' : 'Off')}
+      ${line('Graphics','quality', {auto:'Auto',high:'High',low:'Low'}[d.quality])}</div>
+      <div class="row">${btn('credits','Credits','alt small')}${state.settingsFrom === 'pause' ? '' : btn('reset', state.confirmReset ? 'Tap again to erase' : 'Reset progress','alt small')}</div>
+      ${btn('back','Back')}</div>`, true, {
+      music:() => { d.music = !d.music; S.write(); au.refresh(); settings(); },
+      sfx:() => { d.sfx = !d.sfx; S.write(); settings(); },
+      vib:() => { d.vib = !d.vib; S.write(); settings(); },
+      quality:() => { d.quality = { auto:'high', high:'low', low:'auto' }[d.quality]; S.write(); applyQuality(); fps.n = fps.t = 0; settings(); },
+      reset:() => { if (!state.confirmReset) { state.confirmReset = true; settings(); return; } state.confirmReset = false; S.reset(); toast('Progress erased'); home(); },
+      back:() => { state.confirmReset = false; back(); }
+    });
+  }
+  function credits() {
+    show('credits', `<div class="mid"><h2>CREDITS</h2><div class="card muted" style="text-align:left">
+      <p><b>Vehicles (CC BY 4.0):</b> Vehicle - Jeep Wrangler by Thcyrax; Stylized Jeep by wickedboo; Adventure Jeep by 3Dimentional; Offroad Jeep by M.Rehman; No Budget Soviet Jeep by Jorma Rysky; Jeep KJ Renegade by TintorettoArch; Willys Jeep US Army by Mateusz Woliński.</p>
+      <p><b>Birds (CC BY-SA 4.0):</b> Lowpoly birds by Loïc Norgeot.</p>
+      <p><b>Ostrich:</b> Poly by Google (CC BY). <b>Ghost and zombies:</b> Quaternius.</p>
+      <p><b>Scenery (CC BY 4.0):</b> roadblock by LiliumLetifer; rock by Mykhailo Ohorodnichuk; trees by DJMaesen, Igor_K. and Nicholas-3D; Mountaintop by Matthew Burdette; Mountain Cabin by Alex Safayan.</p>
+      <p><b>Kits and impact sounds (CC0):</b> Kenney.</p><p><b>Music:</b> Alexandr Zhelanov.</p><p><b>Engine:</b> three.js (MIT).</p></div>
+      ${btn('settings','Back')}</div>`, true);
+  }
+  function help(start) {
+    show('help', `<div class="mid"><h2>HOW TO PLAY</h2><div class="card" style="text-align:left">
+      <p>⇆ <b>Drag</b> anywhere, or use <b>← →</b> / <b>A D</b>, to steer.</p>
+      <p>🔴 Hold <b>FIRE</b> or <b>Space</b> to shoot. Aim is automatic.</p>
+      <p>🌡 Watch the <b>heat bar</b>: an overheated gun stops for a moment.</p>
+      <p>⚡ <b>Shield, Rocket, Repair</b> (keys 1, 2, 3).</p>
+      <p>🟩 <b>Green boxes</b> give back a life.</p>
+      <p>⚠ Dodge <b>falling rocks</b> (red mark) and <b>brick walls</b>. Beat the <b>boss</b> to clear the level.</p></div>
+      ${btn('ok', start ? 'Start driving' : 'Got it')}</div>`, true,
+      { ok:() => { if (start) { S.data.tut = true; S.write(); resume(); } else home(); } });
+  }
+
+  async function startRun(level, endless) {
+    if (state.busy) return; state.busy = true;
+    au.unlock(); G.stop();
+    await SH.ads.show();
+    show('loading', '', false);
+    await loading(G.assetsFor(level, endless), endless ? 'Endless mode…' : `Level ${level}…`);
+    state.busy = false; state.lastLevel = level; state.endless = endless;
+    drag.id = null; setFire(false); $('bossbar').hidden = true;
+    show('play', '', false);
+    G.start(level, endless); R.compile(scene, camera);
+    if (!S.data.tut) { G.pause(true); help(true); hud.hidden = true; }
+    else toast(endless ? 'Endless mode: survive!' : `Level ${level} · ${SH.AREAS[SH.level(level).area].name}`);
+  }
+  function pause() {
+    if (!['play','settings','credits'].includes(state.view) || G.state.over) return;
+    G.pause(true); setFire(false); drag.id = null;
+    show('pause', `<div class="mid"><h2>PAUSED</h2>${btn('resume','Resume')}${btn('retry','Restart','alt')}${btn('opts','Settings','alt')}${btn('home','Quit to menu','alt')}</div>`, true,
+      { resume, retry:() => startRun(state.lastLevel, state.endless), opts:() => settings('pause'), home:() => home() });
+  }
+  function resume() { show('play', '', false); G.pause(false); au.unlock(); }
+
+  function end(r) {
+    setFire(false);
+    setTimeout(() => {
+      if (G.state.result !== r) return;   // player pehle hi aage ja chuka
+      const stats = `<div class="card"><div class="line"><span>Score</span><b>${r.score.toLocaleString('en-US')}</b></div><div class="line"><span>Enemies stopped</span><b>${r.kills}</b></div>
+        <div class="line"><span>Coins earned</span><b style="color:#ffd54a">+${r.coins}</b></div>${r.gift ? `<div class="line"><span>Free power-up</span><b>${r.gift}</b></div>` : ''}</div>`;
+      let head, main;
+      if (r.endless) { head = `<h2>${r.record ? 'NEW BEST!' : 'GAME OVER'}</h2><p>Best: ${S.data.best.toLocaleString('en-US')}</p>`; main = btn('retry','Play endless again'); }
+      else if (!r.win) { head = '<h2>GAME OVER</h2>'; main = btn('retry','Try again'); }
+      else if (r.level >= SH.CONFIG.LEVELS) { head = `<h2>YOU WIN!</h2><div class="stars">${'★'.repeat(r.stars)}${'☆'.repeat(3-r.stars)}</div><p>All ${SH.CONFIG.LEVELS} levels cleared. Now chase a high score.</p>`; main = btn('endless','∞ Endless mode'); }
+      else { head = `<h2>LEVEL ${r.level} CLEAR</h2><div class="stars">${'★'.repeat(r.stars)}${'☆'.repeat(3-r.stars)}</div>`; main = btn('next','Next level ▶'); }
+      show(r.win ? 'complete' : 'over', `<div class="mid">${head}${stats}${main}<div class="row">${btn('garage','Garage','alt small')}${r.win ? btn('retry','Replay','alt small') : ''}${btn('home','Menu','alt small')}</div></div>`, true, {
+        retry:() => startRun(r.level, r.endless), next:() => startRun(r.level + 1, false), endless:() => startRun(1, true),
+        garage:() => { G.stop(); garage(S.data.car); }, home:() => home() });
+    }, 700);
+  }
+
+  // ---- HUD ----
+  const hudCache = {};
+  const set = (id, v, prop = 'textContent') => { if (hudCache[id + prop] !== v) { hudCache[id + prop] = v; const el = $(id); if (prop === 'width') el.style.width = v; else el[prop] = v; } };
+  function drawHud() {
+    const s = G.state; if (!s.cfg) return;
+    set('hLevel', s.endless ? `Endless · ${SH.AREAS[s.cfg.area].name}` : `Level ${s.level} · ${s.boss || s.bossDone ? 'BOSS' : Math.min(s.kills, s.cfg.goal) + '/' + s.cfg.goal}`);
+    set('hGoal', (s.endless ? Math.min(100, 100 * (1 - (s.nextBossKills - s.kills) / 35)) : Math.min(100, 100 * s.kills / s.cfg.goal)) + '%', 'width');
+    set('hScore', s.score.toLocaleString('en-US'));
+    set('hLives', Array.from({ length:s.maxLives }, (_, i) => `<span class="${i < s.lives ? '' : 'off'}">♥</span>`).join(''), 'innerHTML');
+    set('hCoins', '● ' + coins());
+    powerButtons.forEach((b, i) => { const h = `${SH.POWERS[i].name}<b>${S.data.pw[i]}</b>`; if (b.innerHTML !== h) b.innerHTML = h; b.classList.toggle('empty', !S.data.pw[i]); });
+  }
+  const heatBar = document.querySelector('#heat b'), heatBox = $('heat');
+  function events(type, data) {
+    if (type === 'hud') drawHud();
+    else if (type === 'frame') { heatBar.style.width = (G.state.heat * 100).toFixed(0) + '%'; heatBox.classList.toggle('hot', G.state.hot); }
+    else if (type === 'toast') toast(data);
+    else if (type === 'music') au.music(data);
+    else if (type === 'boss') { const el = $('bossbar'); el.hidden = !data; if (data) { el.querySelector('span').textContent = data.name; el.querySelector('b').style.width = Math.max(0, 100 * data.hp / data.maxHp) + '%'; } drawHud(); }
+    else if (type === 'hurt') { const v = $('vignette'); v.classList.add('show'); setTimeout(() => v.classList.remove('show'), 120); state.shake = .3; }
+    else if (type === 'end') end(data);
+  }
+  G.init(scene, events);
+
+  // ---- input ----
+  const powerButtons = SH.POWERS.map((p, i) => {
+    const b = document.createElement('button'); b.setAttribute('aria-label', p.name);
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); G.usePower(i); });
+    $('powers').append(b); return b;
+  });
+  const drag = { id:null, x:0 };
+  const canvas = R.domElement;
+  canvas.addEventListener('pointerdown', e => { au.unlock(); if (state.view === 'play') { drag.id = e.pointerId; drag.x = e.clientX; try { canvas.setPointerCapture(e.pointerId); } catch (_) {} } });
+  canvas.addEventListener('pointermove', e => { if (e.pointerId !== drag.id) return; G.steerBy((e.clientX - drag.x) / Math.min(window.innerWidth, 800) * 15); drag.x = e.clientX; });
+  const endDrag = e => { if (e.pointerId === drag.id) drag.id = null; };
+  canvas.addEventListener('pointerup', endDrag); canvas.addEventListener('pointercancel', endDrag);
+  const fire = $('fire');
+  function setFire(v) { G.firing = v; fire.classList.toggle('on', v); }
+  fire.addEventListener('pointerdown', e => { e.preventDefault(); au.unlock(); try { fire.setPointerCapture(e.pointerId); } catch (_) {} setFire(true); });
+  for (const t of ['pointerup','pointercancel','lostpointercapture']) fire.addEventListener(t, () => setFire(false));
+  window.addEventListener('contextmenu', e => e.preventDefault());
+  $('bPause').addEventListener('click', () => { au.sfx('click'); pause(); });
+  const keys = new Set();
+  window.addEventListener('keydown', e => {
+    if (['ArrowLeft','ArrowRight','Space','ArrowUp','ArrowDown'].includes(e.code)) e.preventDefault();
+    au.unlock();
+    if (e.repeat) return;
+    keys.add(e.code);
+    if (e.code === 'Escape' || e.code === 'KeyP') { if (state.view === 'play') pause(); else if (state.view === 'pause') resume(); return; }
+    if (state.view !== 'play') return;
+    if (e.code === 'Space') setFire(true);
+    const i = ['Digit1','Digit2','Digit3'].indexOf(e.code), n = ['Numpad1','Numpad2','Numpad3'].indexOf(e.code);
+    if (i >= 0 || n >= 0) G.usePower(Math.max(i, n));
+  });
+  window.addEventListener('keyup', e => { keys.delete(e.code); if (e.code === 'Space') setFire(false); });
+  window.addEventListener('blur', () => { keys.clear(); setFire(false); if (state.view === 'play') pause(); });
+  document.addEventListener('visibilitychange', () => { au.hide(document.hidden); if (document.hidden && state.view === 'play') pause(); });
+  SH.ads.set({ pause() { state.adPaused = true; au.mute(true); if (state.view === 'play') pause(); }, resume() { state.adPaused = false; au.mute(false); } });
+
+  function keySteer(dt) {
+    const d = (keys.has('ArrowRight') || keys.has('KeyD') ? 1 : 0) - (keys.has('ArrowLeft') || keys.has('KeyA') ? 1 : 0);
+    if (d && state.view === 'play') G.steerBy(d * SH.CARS[S.data.car].handling * dt);
+  }
+
+  // ---- main loop ----
+  const look = new T.Vector3(), fps = { n:0, t:0 };
+  let last = 0, clock = 0;
+  function frame(ms) {
+    const raw = Math.max(0, (ms - last) / 1000 || 0); last = ms;
+    const dt = Math.min(raw, .05); clock += dt;
+    if (state.adPaused) return;
+    if (state.view === 'garage') {
+      turn.rotation.y += dt * .5;
+      const a = window.innerWidth / window.innerHeight; gCam.aspect = a;
+      const d = a < .8 ? 8.6 / Math.max(a, .42) * .74 : 9.5;
+      gCam.position.set(0, d * .38, d); gCam.lookAt(0, -d * .085, 0); gCam.updateProjectionMatrix();
+      R.render(gScene, gCam); return;
+    }
+    if (state.view === 'loading') return;
+    keySteer(dt);
+    if (state.view !== 'pause' && state.view !== 'help' && !(['settings','credits'].includes(state.view) && state.settingsFrom === 'pause')) {
+      G.update(dt);
+      if (state.view === 'home' || state.view === 'levels' || state.view === 'missions') W.update(9 * dt);
+    }
+    const playing = ['play','pause','over','complete'].includes(state.view) || (state.view === 'help' && G.state.cfg) || state.settingsFrom === 'pause' && ['settings','credits'].includes(state.view);
+    if (playing) {
+      const cx = G.car.x * .6;
+      camera.position.set(cx, 5.6, 9.2); look.set(cx * .8, 1.2, -9);
+      if (state.shake > 0) { state.shake -= dt; camera.position.x += (Math.random() - .5) * state.shake; camera.position.y += (Math.random() - .5) * state.shake; }
+    } else { const a = Math.sin(clock * .25) * .35 + .55; camera.position.set(Math.sin(a) * 8.5, 3.4, Math.cos(a) * 8.5); look.set(0, 1.5, 0); }
+    camera.lookAt(look);
+    R.render(scene, camera);
+    // Auto graphics: agar phone slow ho to shadows/resolution kam
+    if (S.data.quality === 'auto' && !low && state.view === 'play' && raw < .5) { fps.n++; fps.t += raw; if (fps.t > 4) { if (fps.n / fps.t < 40) applyQuality(true); fps.n = fps.t = 0; } }
+  }
+
+  applyQuality();
+  R.setAnimationLoop(frame);
+  home();
+  if (/[?&]debug\b/.test(location.search)) window.__sh = { SH, state, G, S, R, scene, camera, home, startRun, pause, resume };
+})();
