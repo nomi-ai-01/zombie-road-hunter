@@ -57,7 +57,7 @@ SH.MISSIONS = [
   { id:'level', text:'Clear {n} levels',                 n:2,  reward:120 },
   { id:'box',   text:'Collect {n} green boxes',          n:2,  reward:90 },
   { id:'power', text:'Use {n} power-ups',                n:3,  reward:70 },
-  { id:'boss',  text:'Defeat {n} bosses',                n:1,  reward:100 },
+  { id:'boss',  text:'Defeat {n} boss',                n:1,  reward:100 },
   { id:'endless',text:'Score {n} points in endless mode',n:1000,reward:150 }
 ];
 

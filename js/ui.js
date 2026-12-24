@@ -72,6 +72,7 @@
   const hearts = (n, lost = 0) => img('heart', 'hp').repeat(n) + img('heart', 'hp off').repeat(lost);
   const tile = (a, icon, label) => `<button class="tile" data-a="${a}">${img(icon, 'ti')}<span>${label}</span></button>`;
   const coins = () => S.data.coins.toLocaleString('en-US');
+  const back = () => `<button class="back" data-a="home" aria-label="Back to menu">${img('home', 'bk')}</button>`;
   const wallet = () => `<div class="wallet">${coins()} coins</div>`;
   function show(view, html, dim, actions = {}) {
     state.view = view; state.actions = actions;
@@ -112,9 +113,10 @@
     W.setArea(SH.level(S.data.unlocked).area); G.equip(); au.music('m_menu');
     show('home', `${wallet()}<h1><img class="logo" src="ui/logo.webp" alt="Sky Hunter Rally"></h1>
       <div class="push"></div>
+      <div class="dock">
       ${btn('play', img('play') + (S.data.unlocked > 1 ? `PLAY · LEVEL ${S.data.unlocked}` : 'PLAY'), 'big')}
       <div class="tiles">${tile('levels','map','Levels')}${tile('garage','garage','Garage')}${tile('missions','missions','Missions')}${tile('endless','endless','Endless')}${tile('help','help','How to play')}${tile('settings','settings','Settings')}</div>
-      <p class="muted">Best endless score: ${S.data.best.toLocaleString('en-US')}</p>`, false,
+      <p class="muted">Best endless score: ${S.data.best.toLocaleString('en-US')}</p></div>`, false,
       { play:() => startRun(S.data.unlocked, false), endless:() => startRun(1, true) });
   }
   function levels() {
@@ -126,14 +128,14 @@
       }
       return `<div class="area"><div class="banner" style="background-image:url(ui/card_${area.id}.webp)"><b>${area.name}</b><span>Levels ${k * 10 + 1}–${k * 10 + 10}</span></div><div class="levels">${cells}</div></div>`;
     }).join('');
-    show('levels', `${wallet()}<h2>LEVELS</h2>${groups}${btn('home', img('home') + 'Back','alt')}`, true, { go:i => startRun(i, false) });
+    show('levels', `${back()}${wallet()}<h2>LEVELS</h2>${groups}${btn('home', img('home') + 'Back','alt')}`, true, { go:i => startRun(i, false) });
   }
   function garage(sel) {
     const i = state.garageCar = sel ?? (state.view === 'garage' ? state.garageCar : S.data.car);
     const c = SH.CARS[i], owned = S.data.cars.includes(i), using = S.data.car === i;
     const g = SH.GUNS[S.data.gun], next = SH.GUNS[S.data.gun + 1];
     const keep = screen.scrollTop, same = state.view === 'garage';
-    show('garage', `${wallet()}<h2>GARAGE</h2><div style="height:30vh" aria-hidden="true"></div>
+    show('garage', `${back()}${wallet()}<h2>GARAGE</h2><div style="height:30vh" aria-hidden="true"></div>
       <div class="card"><div class="line">${btn('car:' + ((i + SH.CARS.length - 1) % SH.CARS.length), '◀','alt small')}<div style="text-align:center"><b>${c.name}</b><div class="muted">${i + 1} / ${SH.CARS.length}</div></div>${btn('car:' + ((i + 1) % SH.CARS.length), '▶','alt small')}</div>
       <div class="line"><span>Lives</span><span>${hearts(c.lives)}</span></div><div class="line"><span>Steering</span><span>${c.handling}</span></div>
       <div class="line"><span>Coin bonus</span><span>+${Math.round(c.bonus*100)}%</span></div><div class="line"><span>Extra damage</span><span>+${c.dmg}</span></div>
@@ -154,7 +156,7 @@
   function missions() {
     const list = S.missions().map(m => `<div class="card"><div class="line"><span>${m.text.replace('{n}', m.n)}</span><span style="color:#ffd54a">+${m.reward}</span></div>
       <i class="bar"><b style="width:${Math.round(100 * m.entry.v / m.n)}%"></b></i><div class="muted">${m.entry.done ? 'Done ✓ reward added' : `${m.entry.v} / ${m.n}`}</div></div>`).join('');
-    show('missions', `${wallet()}<h2>DAILY MISSIONS</h2>${list}<p class="muted">New missions every day.</p>${btn('home', img('home') + 'Back','alt')}`, true);
+    show('missions', `${back()}${wallet()}<h2>DAILY MISSIONS</h2>${list}<p class="muted">New missions every day.</p>${btn('home', img('home') + 'Back','alt')}`, true);
   }
   function settings(from) {
     if (from) state.settingsFrom = from; else if (!['settings','credits'].includes(state.view)) state.settingsFrom = state.view;
@@ -321,7 +323,6 @@
     keySteer(dt);
     if (state.view !== 'pause' && state.view !== 'help' && !(['settings','credits'].includes(state.view) && state.settingsFrom === 'pause')) {
       G.update(dt);
-      if (state.view === 'home' || state.view === 'levels' || state.view === 'missions') W.update(9 * dt);
     }
     const playing = ['play','pause','over','complete'].includes(state.view) || (state.view === 'help' && G.state.cfg) || state.settingsFrom === 'pause' && ['settings','credits'].includes(state.view);
     if (state.view !== 'pause') G.officerTick(dt, !!playing);
@@ -329,7 +330,12 @@
       const cx = G.car.x * .6;
       camera.position.set(cx, 5.6, 9.2); look.set(cx * .8, 1.2, -9);
       if (state.shake > 0) { state.shake -= dt; camera.position.x += (Math.random() - .5) * state.shake; camera.position.y += (Math.random() - .5) * state.shake; }
-    } else { const a = Math.sin(clock * .25) * .35 + .55; camera.position.set(Math.sin(a) * 8.5, 3.4, Math.cos(a) * 8.5); look.set(0, 1.5, 0); }
+    } else { const a = Math.sin(clock * .25) * .12 + .6; camera.position.set(Math.sin(a) * 7.8, 3.5, Math.cos(a) * 7.8); look.set(0, 1.05, 0); }
+    // menu mein gaari ko buttons se bachane ke liye tasveer upar (ya landscape mein baayen) khiskao
+    { const w = window.innerWidth, h = window.innerHeight;
+      if (playing) { if (camera.view && camera.view.enabled) camera.clearViewOffset(); }
+      else if (w > h) camera.setViewOffset(w, h, w * .22, 0, w, h);
+      else camera.setViewOffset(w, h, 0, h * .09, w, h); }
     camera.lookAt(look);
     W.skyView(camera);
     R.render(scene, camera);

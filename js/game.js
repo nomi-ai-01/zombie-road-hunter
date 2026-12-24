@@ -181,7 +181,15 @@ SH.game = (() => {
   function stop() {
     // beech mein chhorne par bhi coins aur best score save hon
     if (st.cfg) { if (st.endless && !st.over && st.score > S.data.best) S.data.best = st.score; S.write(); }
-    st.running = false; st.firing = false; clearAll(); st.boss = null; shieldMesh.visible = false; flash.visible = false; car.body.visible = true; events('boss', null); }
+    st.running = false; st.firing = false; clearAll(); st.boss = null; shieldMesh.visible = false; flash.visible = false; car.body.visible = true; park(); events('boss', null); }
+
+  // gaari ko sidha aur sarak ke beech mein khara karo (menu ke liye)
+  function park() {
+    car.x = car.tx = 0; car.lean = 0; car.group.position.set(0,0,0);
+    if (car.body) { car.body.position.set(0,0,0); car.body.rotation.set(0,0,0); }
+    Object.assign(ride, { y:0, vy:0, pitch:0, vp:0, roll:0, vr:0, wait:0 });
+    for (const w of car.wheels || []) w.position.y = w.userData.y0;
+  }
 
   // ---- spawn ----
   function addEnemy(kind, type, o) {
