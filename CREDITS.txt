@@ -1,8 +1,15 @@
 CREDITS
 Vehicles (CC BY 4.0): Vehicle - Jeep Wrangler by Thcyrax; Stylized Jeep by wickedboo; Adventure Jeep by 3Dimentional; Offroad Jeep by M.Rehman; No Budget Soviet Jeep by Jorma Rysky; Jeep KJ Renegade by TintorettoArch; Willys Jeep US Army by Mateusz Woliński.
-Birds (CC BY-SA 4.0): Lowpoly birds by Loïc Norgeot.
-Ostrich: Poly by Google (CC BY). Ghost and zombies: Quaternius.
+Birds (CC BY 4.0, changed): "Low Poly Bird (Animated)" by Charlie Tinley; "A bird" by supFOLLOWboy (wing animation added).
+Ostrich (CC BY 4.0, changed: simplified, run animation added): "ostrich" by ap-school.
+Sounds (CC BY 4.0, edited): "Engine 3" by JustInvoke -- https://freesound.org/s/446123/ ; "evil trolls.wav" by michellelindemann1 -- https://freesound.org/s/523941/
+Sound (CC0): "Water Birds - 5.wav" by SpaceJoe -- https://freesound.org/s/510945/
+Licence: https://creativecommons.org/licenses/by/4.0/
+Ghost and zombies: Quaternius.
 Scenery (CC BY 4.0): roadblock by LiliumLetifer; rock by Mykhailo Ohorodnichuk; trees by DJMaesen, Igor_K. and Nicholas-3D; Mountaintop by Matthew Burdette; Mountain Cabin by Alex Safayan.
+Road, wrecks and street junk (CC BY 4.0): Zombie Apocalypse Kit by Quaternius; Low Poly PSX Truck by Jorma Rysky; Rocks by Cyprienxld.
+Snow and maple (CC BY 4.0, simplified): Snow Trees Pack LOWPOLY by EFX; Maple Trees by Jagobo.
 Kits and impact sounds (CC0): Kenney.
-Music: Alexandr Zhelanov.
+Music (CC BY 3.0 / 4.0, compressed): "Air", "Themka", "Sweet Ice", "I didn't do it", "Fate" by Alexandr Zhelanov, https://soundcloud.com/alexandr-zhelanov (opengameart.org).
 Engine: three.js (MIT).
+Troll boss and police driver: generated with Tripo AI (tripo3d.ai).

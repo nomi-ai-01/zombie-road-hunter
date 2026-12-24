@@ -21,7 +21,12 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .bar b{display:block;height:100%;width:0;background:#6be36b}
 #hLives{color:#ff5a6a;font-size:22px;letter-spacing:2px;flex-direction:row}
 #hLives .off{color:#ffffff30}
-.coin::before{content:"";display:inline-block}
+.logo{display:block;width:min(88vw,400px,62vh);height:auto;filter:drop-shadow(0 8px 14px #0008)}
+.coin::before,.wallet::before{content:"";display:inline-block;width:22px;height:22px;margin-right:6px;background:url(ui/coin.webp) center/contain no-repeat;vertical-align:middle}
+.pi{width:30px;height:30px;vertical-align:middle}
+#powers button img{width:38px;height:38px;pointer-events:none}
+#powers button span{position:absolute;width:1px;height:1px;overflow:hidden}
+#powers button b{position:absolute;right:-6px;bottom:-6px;min-width:22px;border-radius:11px;background:#101a33;border:2px solid #6fe3ff;font-size:13px;line-height:18px}
 #hCoins{color:#ffd54a;flex-direction:row;align-items:center}
 #bossbar{position:absolute;left:12%;right:12%;top:calc(116px + env(safe-area-inset-top));text-align:center;text-shadow:0 2px 3px #000}
 #bossbar .bar{height:12px}.bar.boss b{background:linear-gradient(90deg,#ff3b3b,#ff9b3b)}
@@ -31,8 +36,8 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #fire{position:absolute;right:16px;bottom:calc(22px + env(safe-area-inset-bottom));width:108px;height:108px;border-radius:50%;background:radial-gradient(#ff7a55,#c4231f);border:5px solid #fff;font-size:22px;font-weight:900;touch-action:none}
 #fire.on{transform:scale(.93);filter:brightness(1.2)}
 #powers{position:absolute;right:26px;bottom:calc(144px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:9px}
-#powers button{width:86px;height:50px;border-radius:12px;background:#101a33dd;border:2px solid #6fe3ff;font-size:13px;touch-action:none}
-#powers button b{display:block;color:#ffd54a}
+#powers button{position:relative;width:58px;height:58px;display:flex;align-items:center;justify-content:center;border-radius:50%;background:#101a33dd;border:2px solid #6fe3ff;font-size:13px;touch-action:none}
+#powers button b{color:#ffd54a}
 #powers button.empty{opacity:.45;border-color:#fff4}
 #toast{position:fixed;left:50%;top:21%;transform:translate(-50%,0);background:#101a33e6;border-radius:12px;padding:8px 18px;z-index:6;opacity:0;transition:opacity .2s;pointer-events:none;text-align:center;max-width:90vw}
 #toast.show{opacity:1}
@@ -65,13 +70,57 @@ p{line-height:1.45;font-weight:600}
 @media (max-height:560px){
   #fire{width:84px;height:84px;font-size:18px}
   #powers{right:14px;bottom:calc(114px + env(safe-area-inset-bottom));gap:6px}
-  #powers button{width:84px;height:40px;font-size:12px;line-height:1.1}
+  #powers button{width:44px;height:44px}
+  #powers button img{width:30px;height:30px}
+  .logo{width:min(34vw,44vh)}
   #heat{bottom:12px}
   .btn{padding:8px 18px;font-size:15px}
 }
 @media (orientation:landscape) and (max-height:600px){
   #screen.v-home{align-items:flex-end;padding-right:5vw}
-  #screen.v-home h1{font-size:34px}
+  #screen.v-home h1{line-height:0}
   #screen.v-home .wallet{position:absolute;left:14px;top:14px}
   #screen.v-home>.row,#screen.v-home>.btn,#screen.v-home>p,#screen.v-home>h1{margin-right:0}
+}
+
+/* 3D UI kit */
+img{-webkit-user-drag:none}
+.ic{width:28px;height:28px;vertical-align:middle;margin:-4px 8px -4px 0;pointer-events:none}
+.btn,.btn.alt,.btn:disabled{background:none;box-shadow:none;border-radius:0;border-style:solid;border-width:15px 25px;border-image:url(ui/btn_yellow.webp) 30 50 fill stretch;padding:0 4px;min-height:58px;color:#3a1c00;text-shadow:0 1px 0 #fff8;display:inline-flex;align-items:center;justify-content:center;filter:drop-shadow(0 5px 6px #0007)}
+.btn.alt{border-image-source:url(ui/btn_blue.webp);color:#fff;text-shadow:0 2px 2px #002a66}
+.btn:disabled{border-image-source:url(ui/btn_grey.webp);color:#2b2b30;text-shadow:none;filter:none}
+.btn:active{transform:translateY(3px);box-shadow:none}
+.btn.small{border-width:9px 15px;border-image-width:9px 15px;min-height:40px;font-size:14px;padding:0 2px}
+.btn.big{font-size:22px;min-width:270px;min-height:74px;border-width:19px 31px}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:100%;max-width:340px}
+.tile{background:none;display:flex;flex-direction:column;align-items:center;gap:2px}
+.tile .ti{width:66px;height:66px;filter:drop-shadow(0 5px 6px #0008);pointer-events:none}
+.tile span{font-size:13px;font-weight:900;text-shadow:0 2px 2px #000,0 0 6px #000}
+.tile:active .ti{transform:scale(.9)}
+.card{background:none;border-style:solid;border-width:24px;border-image:url(ui/panel.webp) 68 fill stretch;border-radius:0;padding:0 2px}
+.wallet,.chip{border-color:#c9772a;background:#3a2420e6}
+.icon{background:none;border:0;width:50px}
+.icon img{width:48px;height:48px;pointer-events:none}
+#fire{background:url(ui/fire.webp) center/contain no-repeat;border:0;width:118px;height:118px;text-shadow:0 2px 3px #600}
+#heat .bar,#loading .bar.load{border-style:solid;border-width:7px 14px;border-image:url(ui/bar.webp) 22 40 fill stretch;background:none;border-radius:0}
+#heat .bar{height:28px;width:150px}
+#loading .bar.load{height:32px}
+#loading{background:linear-gradient(#0d1530b0,#0d1530e6),url(ui/card_desert.webp) center/cover}
+.hp{width:24px;height:24px;margin-right:2px}
+.off{filter:grayscale(1) brightness(.45)}
+.lk{width:26px;height:26px;pointer-events:none}
+.st{width:13px;height:13px;pointer-events:none}
+.bs{width:66px;height:66px}
+.area{width:100%;max-width:380px;display:flex;flex-direction:column;align-items:center;gap:8px}
+.banner{width:100%;height:96px;border-radius:14px;border:3px solid #e08a2c;background-size:cover;background-position:center 46%;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;padding:6px 12px;text-shadow:0 2px 3px #000,0 0 8px #000}
+.banner b{font-size:22px}
+.banner span{font-size:12px}
+.levels button{border-style:solid;border-width:8px 10px;border-image:url(ui/btn_blue.webp) 40 60 fill stretch;background:none;box-shadow:none;border-radius:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-shadow:0 2px 2px #002a66;min-width:0;line-height:1.1}
+.levels button:disabled{border-image-source:url(ui/btn_grey.webp);background:none}
+@media (max-height:560px){
+  #fire{width:92px;height:92px}
+  .tile .ti{width:46px;height:46px}
+  .btn.big{min-height:52px;border-width:12px 22px;font-size:17px;min-width:230px}
+  #screen.v-home .tiles{max-width:300px;gap:2px}
+  #screen.v-home>p{display:none}
 }
