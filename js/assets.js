@@ -22,7 +22,8 @@ SH.assets = (() => {
   }
   function material(src, kit, std) {
     const c = src.color ? src.color.getHexString() : 'ffffff';
-    const mapKey = src.map ? (src.name === 'colormap' ? 'cm-' + kit : src.map.uuid) : '';
+    // ek hi tasveer wale atlas ek material banein (kam draw calls)
+    const mapKey = src.map ? (src.name === 'colormap' ? 'cm-' + kit : /^Atlas(\.\d+)?$/.test(src.name) && ['a_','x_','ro'].includes(kit) ? 'atlas' + (src.name === 'Atlas' ? 'Z' : 'P') : src.map.uuid) : '';
     const alpha = src.transparent || src.alphaTest > 0;
     const key = [std?'s':'l', c, mapKey, src.vertexColors, alpha, src.side, src.name && /glass|shield|windshield/i.test(src.name)].join('|');
     let m = mats.get(key);
@@ -114,10 +115,21 @@ SH.assets = (() => {
     g.userData.size = tpl.size; return g;
   }
   // animated (skinned) model: apna skeleton aur mixer
-  function animated(name, height, shadow) {
+  // haddiyon wale model ka asli size (pehli animation ke pehle frame par), ek hi dafa naapte hain
+  const boxes = new Map();
+  function skinBox(name) {
+    if (boxes.has(name)) return boxes.get(name);
+    const g = gltfs[name], m = T.SkeletonUtils.clone(g.scene), mx = new T.AnimationMixer(m), b = new T.Box3(), v = new T.Vector3();
+    mx.clipAction(g.animations[0]).play(); mx.setTime(0); m.updateMatrixWorld(true);
+    m.traverse(o => { if (!o.isSkinnedMesh) return; o.skeleton.update(); const p = o.geometry.attributes.position;
+      for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); o.boneTransform(i, v); b.expandByPoint(v.applyMatrix4(o.matrixWorld)); } });
+    boxes.set(name, b); return b;
+  }
+  // fit: undefined = height se, 'skin' = haddiyon samet height se, 'span' = paron ki chorai se
+  function animated(name, target, shadow, fit) {
     const g = gltfs[name]; const m = T.SkeletonUtils.clone(g.scene);
     g.scene.updateMatrixWorld(true);
-    const b = new T.Box3().setFromObject(g.scene), size = b.getSize(new T.Vector3()), c = b.getCenter(new T.Vector3()), s = height / size.y;
+    const b = fit ? skinBox(name) : new T.Box3().setFromObject(g.scene), size = b.getSize(new T.Vector3()), c = b.getCenter(new T.Vector3()), s = target / (fit === 'span' ? size.x : size.y);
     const inner = new T.Group(); inner.add(m); m.position.set(m.position.x - c.x, m.position.y - b.min.y, m.position.z - c.z);
     inner.scale.setScalar(s); const holder = new T.Group(); holder.add(inner);
     m.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = shadow; } });

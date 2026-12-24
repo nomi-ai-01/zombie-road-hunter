@@ -2,20 +2,55 @@
 // sarak, zameen, aasman, darakht: sab area ke hisab se
 SH.world = (() => {
   const T = THREE, A = SH.assets;
-  const CHUNKS = 8;
-  let scene, groundMat, groundMesh, sky, skyCtx, skyTex, root, far, chunkLen = 14.4, chunks = [], offset = 0, areaIndex = -1, roadW = 14.4;
+  const CHUNKS = 9, ROADS = ['road_crack1','road_crack2'];
+  // sarak ke mor aur utaar charhao: sirf dikhne mein jhukti hai, khel ka hisab seedha rehta hai
+  const BEND = { value: new T.Vector2() };
+  T.Material.prototype.onBeforeCompile = function (sh) {
+    if (this.isMeshDepthMaterial || this.isMeshDistanceMaterial) return;
+    sh.uniforms.uBend = BEND;
+    const bend = '{ float bz = min(0.0, mvPosition.z + 14.0); mvPosition.xy += uBend * bz * bz; }';
+    sh.vertexShader = 'uniform vec2 uBend;\n' + sh.vertexShader
+      .replace('#include <project_vertex>', T.ShaderChunk.project_vertex.replace('gl_Position', bend + '\ngl_Position'))
+      .replace('vec4 mvPosition = modelViewMatrix * vec4( 0.0, 0.0, 0.0, 1.0 );', 'vec4 mvPosition = modelViewMatrix * vec4( 0.0, 0.0, 0.0, 1.0 );\n' + bend);
+  };
+  let scene, groundMesh, groundMat, sky, skyCtx, skyTex, root, far, chunkLen = 14.4, chunks = [], offset = 0, areaIndex = -1, roadW = 14.4;
   const areaCache = new Map();
+
+  // lambe triangles kaat do taake mor par sarak narmi se mure
+  function subdivide(geo, maxZ) {
+    const names = Object.keys(geo.attributes), src = names.map(n => geo.attributes[n]);
+    const data = names.map((n, k) => Array.from(src[k].array)), P = data[names.indexOf('position')];
+    const mids = new Map(), out = [], stack = Array.from(geo.index.array);
+    const mid = (a, b) => { const key = a < b ? a + '_' + b : b + '_' + a; let m = mids.get(key);
+      if (m === undefined) { m = P.length / 3; data.forEach((d, k) => { const s = src[k].itemSize; for (let j = 0; j < s; j++) d.push((d[a*s+j] + d[b*s+j]) / 2); }); mids.set(key, m); }
+      return m; };
+    while (stack.length) {
+      const c = stack.pop(), b = stack.pop(), a = stack.pop(), e = [[a,b,c],[b,c,a],[c,a,b]];
+      let best = null, len = maxZ;
+      for (const t of e) { const d = Math.abs(P[t[0]*3+2] - P[t[1]*3+2]); if (d > len) { len = d; best = t; } }
+      if (!best) { out.push(a, b, c); continue; }
+      const m = mid(best[0], best[1]); stack.push(best[0], m, best[2], m, best[1], best[2]);
+    }
+    const g = new T.BufferGeometry();
+    names.forEach((n, k) => g.setAttribute(n, new T.BufferAttribute(new Float32Array(data[k]), src[k].itemSize)));
+    g.setIndex(out); g.computeBoundingSphere(); return g;
+  }
 
   function init(s) {
     scene = s;
     const cv = document.createElement('canvas'); cv.width = 4; cv.height = 256; skyCtx = cv.getContext('2d');
     skyTex = new T.CanvasTexture(cv); skyTex.encoding = T.sRGBEncoding; scene.background = skyTex;
+    loadSkies();
     scene.fog = new T.Fog(0xffffff, 45, 105);
     root = new T.Group(); far = new T.Group(); scene.add(root, far);
   }
+  // sarak par bikhra malba: [model, height, rang]
+  const FLAT = [['y_chunks',.2,0x555050],['y_planks',.1,0xa08060],['debris_plate',.08],['debris_bolt',.12],['y_chunks',.14,0x6a6460],['k_door',.14,0x8a6a5a,1]];
+  const EDGE = [['x_cinder',.5],['x_pallet',.3],['x_wheel',.4],['x_barrier',1],['x_trash',.75],['k_bumper',.45,0x777070],['k_axle',.45,0x665a55],['x_rocks',.7],['y_chunks',.45,0x6a6460],['a_Traffic_Cone',.9],['a_Barrel',1.1]];
+  const BIG = [['x_wreck',4.4],['x_armored',5],['x_truck',6],['x_couch',2.8]];
   function assetsFor(i) {
     const a = SH.AREAS[i];
-    return ['road','ground', a.backdrop, ...a.near.map(p => p[0]), ...a.far.map(p => p[0])];
+    return ['ground', ...ROADS, ...FLAT.map(p => p[0]), ...EDGE.map(p => p[0]), ...BIG.map(p => p[0]), ...a.backdrop.map(p => p[0]), ...a.near.map(p => p[0]), ...a.far.map(p => p[0])];
   }
   function rng(seed) { return () => (seed = (seed * 16807) % 2147483647) / 2147483647; }
   function pick(list, r) {
@@ -33,68 +68,147 @@ SH.world = (() => {
   }
   const tintCache = new Map();
 
+  function shade(mat, hex) {
+    if (!hex) return mat;
+    const key = mat.userData.key + '*' + hex;
+    if (!tintCache.has(key)) { const m = mat.clone(); m.color.multiply(new T.Color(hex).convertSRGBToLinear()).multiplyScalar(1.6); m.userData.key = key; tintCache.set(key, m); }
+    return tintCache.get(key);
+  }
+  function roadTile(name) {
+    const src = A.template(name, { length: 1 }), k = roadW / src.size.x;
+    const parts = src.parts.map(p => { const geo = p.geo.clone(); geo.scale(k, k * .5, k); return { geo, mat: p.mat }; });
+    // asphalt ki satah y = .01 par (kai jagah naap kar beech wali qeemat)
+    const meshes = parts.map(p => { p.geo.computeBoundingSphere(); return new T.Mesh(p.geo, p.mat); }), ys = [], ray = new T.Raycaster();
+    for (const x of [-3.9, -2.2, 2.2, 3.9]) for (const z of [-6, -3.3, 0, 3.3, 6]) {
+      ray.set(new T.Vector3(x, 20, z), new T.Vector3(0, -1, 0)); const h = ray.intersectObjects(meshes)[0]; if (h) ys.push(h.point.y);
+    }
+    ys.sort((a, b) => a - b); const surface = ys[ys.length >> 1] || 0;
+    parts.forEach(p => { p.geo.translate(0, .01 - surface, 0); p.geo.computeBoundingSphere(); });
+    // gaddha zameen ke model se neeche na jaye, warna neeche ki barf/ghaas jhaankti hai
+    for (const p of parts) { const P = p.geo.attributes.position; for (let v = 0; v < P.count; v++) if (P.getY(v) < -.17) P.setY(v, -.17); p.geo.computeBoundingSphere(); }
+    const len = src.size.z * k;
+    return { parts: parts.map(p => ({ geo: subdivide(p.geo, 1.3), mat: p.mat })), len, map: heightMap(meshes, len) };
+  }
+  // sarak ke 3D model ki asli oonchai naap kar naqsha (gaddhe aur ubhre tukre), gaari isi par chalti hai
+  const STEP = .3, HALF = 6;
+  const maps = new Map();
+  function heightMap(meshes, len) {
+    const nx = Math.round(2 * HALF / STEP) + 1, nz = Math.round(len / STEP) + 1, h = new Float32Array(nx * nz);
+    const ray = new T.Raycaster(), from = new T.Vector3(), down = new T.Vector3(0, -1, 0);
+    for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
+      from.set(-HALF + i * STEP, 20, -len / 2 + Math.min(j * STEP, len - .01)); ray.set(from, down);
+      const hit = ray.intersectObjects(meshes)[0];
+      h[i * nz + j] = hit ? Math.max(-.2, Math.min(.2, hit.point.y - .01)) : 0;
+    }
+    return { nx, nz, h, len };
+  }
+  function sample(m, x, z) {
+    const i = Math.round((x + HALF) / STEP), j = Math.round((z + m.len / 2) / STEP);
+    return i < 0 || j < 0 || i >= m.nx || j >= m.nz ? 0 : m.h[i * m.nz + j];
+  }
+  // duniya ke nuqte (x, z) par sarak ki oonchai
+  function roadHeight(x, z) {
+    const data = areaCache.get(areaIndex); if (!data) return 0;
+    for (let c = 0; c < chunks.length; c++) {
+      const lz = z - chunks[c].position.z; if (lz < -chunkLen / 2 || lz >= chunkLen / 2) continue;
+      const turned = c % 4 > 1 ? -1 : 1;
+      let h = sample(data.tiles[c % data.tiles.length].map, x * turned, lz * turned);
+      for (const b of data.bumps[c % data.variants.length]) if ((x - b.x) ** 2 + (lz - b.z) ** 2 < b.r * b.r) h = Math.max(h, b.h);
+      return h;
+    }
+    return 0;
+  }
+
   function build(i) {
     if (areaCache.has(i)) return areaCache.get(i);
-    const a = SH.AREAS[i];
-    const src = A.template('road', { length: 1 });
-    const scale = roadW / src.size.x;
-    const variants = [];
+    const a = SH.AREAS[i], tiles = ROADS.map(roadTile), len = tiles[0].len;
+    const variants = [], bumps = [];
     for (let v = 0; v < 4; v++) {
       const r = rng(1000 + i * 97 + v * 31), parts = [];
-      const place = (name, height, x, z, ry) => {
-        const tpl = A.template(name, { height });
-        const m = new T.Matrix4().compose(new T.Vector3(x, 0, z), new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0), ry), new T.Vector3(1,1,1));
-        for (const p of tpl.parts) { const geo = p.geo.clone(); geo.applyMatrix4(m); parts.push({ geo, mat: tinted(p.mat, a.tint) }); }
+      const place = (name, opts, x, z, ry, o = {}) => {
+        const tpl = A.template(name, opts);
+        const q = new T.Quaternion().setFromEuler(new T.Euler(0, ry, o.lie ? Math.PI/2 : 0, 'YXZ'));
+        const m = new T.Matrix4().compose(new T.Vector3(x, o.y || 0, z), q, new T.Vector3(1,1,1));
+        for (const p of tpl.parts) { const geo = p.geo.clone(); geo.applyMatrix4(m); parts.push({ geo, mat: o.shade ? shade(p.mat, o.shade) : tinted(p.mat, a.tint) }); }
       };
+      const at = (k, n) => -len/2 + (k + r() * .8) * len / n;
       for (const side of [-1, 1]) {
-        for (let k = 0; k < 5; k++) { const p = pick(a.near, r); place(p[0], p[1] * (.85 + r() * .3), side * (roadW/2 + .9 + r() * 3.2), -chunkLen/2 + (k + r() * .8) * chunkLen / 5, p[0] === 's_fence' ? Math.PI/2 : r() * 6.28); }
-        for (let k = 0; k < 4; k++) { const p = pick(a.far, r); place(p[0], p[1] * (.8 + r() * .4), side * (roadW/2 + 6 + r() * 11), -chunkLen/2 + (k + r() * .9) * chunkLen / 4, r() * 6.28); }
+        for (let k = 0; k < 5; k++) { const p = pick(a.near, r); place(p[0], { height:p[1] * (.85 + r() * .3) }, side * (roadW/2 + 1.1 + r() * 3.2), at(k, 5), p[0] === 's_fence' ? Math.PI/2 : r() * 6.28); }
+        for (let k = 0; k < 5; k++) { const p = pick(a.far, r); place(p[0], { height:p[1] * (.8 + r() * .4) }, side * (roadW/2 + 6 + r() * 12), at(k, 5), r() * 6.28); }
+        // kinaray ka malba
+        for (let k = 0; k < 5; k++) { const p = EDGE[r() * EDGE.length | 0]; place(p[0], { height:p[1] * (.8 + r() * .4) }, side * (5.6 + r() * 1.5), at(k, 5), r() * 6.28, { shade:p[2] }); }
+      }
+      // ek tooti gaari ya sofa
+      const big = BIG[v]; place(big[0], { length:big[1] }, (v % 2 ? 1 : -1) * (7.3 + r() * .5), r() * 4 - 2, r() * 6.28);
+      // lanes mein chapta malba (gaari is ke upar chadh kar uchhalti hai)
+      const bump = []; bumps.push(bump);
+      for (let k = 0; k < 9; k++) {
+        const p = FLAT[r() * FLAT.length | 0], opts = p[3] ? { length:.9 } : { height:p[1] }, x = r() * 9.6 - 4.8, z = at(k, 9);
+        place(p[0], opts, x, z, r() * 6.28, { shade:p[2], lie:p[3], y:p[3] ? .08 : 0 });
+        const size = A.template(p[0], opts).size;
+        bump.push({ x, z, r: Math.max(.25, Math.min(.55, (size.x + size.z) / 4)), h: p[3] ? .14 : Math.min(.2, size.y) });
       }
       variants.push(A.mergeParts(parts));
     }
-    const tile = src.parts.map(p => { const geo = p.geo.clone(); geo.scale(scale, scale, scale); return { geo, mat: p.mat }; });
-    const tb = new T.Box3(); tile.forEach(p => { p.geo.computeBoundingBox(); tb.union(p.geo.boundingBox); });
-    // asphalt ki satah (beech mein) y = 0 par
-    const probe = new T.Raycaster(new T.Vector3(1.3, 20, 1.7), new T.Vector3(0, -1, 0));
-    const hit = probe.intersectObjects(tile.map(p => new T.Mesh(p.geo, p.mat)))[0];
-    const surface = hit ? hit.point.y : tb.min.y;
-    tile.forEach(p => p.geo.translate(0, .01 - surface, 0));
-    const data = { variants, tile, len: tb.max.z - tb.min.z };
+    const data = { variants, bumps, tiles, len };
     areaCache.set(i, data); return data;
   }
 
+  const hazeCache = new Map();
+  function hazy(mat, fog) {
+    const key = mat.uuid + fog;
+    if (!hazeCache.has(key)) { const m = mat.clone(); m.fog = false; m.emissive.set(fog).convertSRGBToLinear().multiplyScalar(.28); m.color.multiplyScalar(.75); hazeCache.set(key, m); }
+    return hazeCache.get(key);
+  }
+  // aasman ki tasveerein (har area ki apni)
+  const skies = [], loaded = [];
+  function loadSkies() {
+    SH.AREAS.forEach((a, i) => new T.TextureLoader().load(`sky/${a.id}.webp`, t => {
+      t.encoding = T.sRGBEncoding; t.matrixAutoUpdate = true; skies[i] = t; if (areaIndex === i) scene.background = t;
+    }));
+  }
+  // tasveer ka nichla kinara horizon par rahe, screen kisi bhi shakal ki ho
+  const flat = new T.Vector3();
+  function skyView(camera) {
+    const t = scene.background; if (!t || t === skyTex) return;
+    camera.updateMatrixWorld();
+    camera.getWorldDirection(flat); flat.y = 0; flat.normalize().multiplyScalar(500).add(camera.position);
+    const base = (flat.project(camera).y + 1) / 2 - .02, h = Math.max(.3, 1 - base);
+    const rx = Math.min(1, camera.aspect / h / (t.image.width / t.image.height));
+    t.repeat.set(rx, 1 / h); t.offset.set(Math.max(0, Math.min(1 - rx, (1 - rx) / 2 - BEND.value.x * 25)), -base / h);
+  }
   function setArea(i) {
     const a = SH.AREAS[i];
     const g = skyCtx.createLinearGradient(0, 0, 0, 256);
     g.addColorStop(0, a.sky[0]); g.addColorStop(.3, a.sky[1]); g.addColorStop(.5, a.sky[2]); g.addColorStop(1, a.sky[2]);
     skyCtx.fillStyle = g; skyCtx.fillRect(0, 0, 4, 256); skyTex.needsUpdate = true;
     scene.fog.color.set(a.fog).convertSRGBToLinear();
+    scene.background = skies[i] || skyTex;
     if (i === areaIndex) return;
     areaIndex = i;
     const data = build(i); chunkLen = data.len;
     root.clear(); chunks = [];
     for (let c = 0; c < CHUNKS; c++) {
       const grp = new T.Group();
-      for (const p of data.tile) { const m = new T.Mesh(p.geo, p.mat); m.receiveShadow = true; grp.add(m); }
-      for (const p of data.variants[c % data.variants.length]) grp.add(new T.Mesh(p.geo, p.mat));
+      const road = new T.Group(); road.rotation.y = c % 4 > 1 ? Math.PI : 0; grp.add(road);
+      for (const p of data.tiles[c % data.tiles.length].parts) { const m = new T.Mesh(p.geo, p.mat); m.receiveShadow = true; road.add(m); }
+      for (const p of data.variants[c % data.variants.length]) { grp.add(new T.Mesh(p.geo, p.mat)); }
       root.add(grp); chunks.push(grp);
     }
     // zameen: nature kit ka ground tile, bara kiya hua
     if (!groundMesh) {
       const t = A.template('ground', { length: 1 });
       groundMat = new T.MeshLambertMaterial();
-      groundMesh = new T.Mesh(t.parts[0].geo, groundMat); groundMesh.scale.set(260, 1, 260); groundMesh.position.set(0, -.12, -90); groundMesh.receiveShadow = true; scene.add(groundMesh);
+      const geo = t.parts[0].geo.clone(); geo.scale(260, 1, 260); groundMesh = new T.Mesh(subdivide(geo, 5), groundMat); groundMesh.position.set(0, -.19, -90); groundMesh.frustumCulled = false; groundMesh.receiveShadow = true; scene.add(groundMesh);
     }
     groundMat.color.set(a.ground).convertSRGBToLinear();
     // door ke pahar
     far.clear();
-    const spots = a.backdrop === 'n_rock_tallC'
-      ? [[-42,26,-112],[-22,15,-118],[30,30,-115],[52,20,-100],[-60,18,-85],[62,24,-72],[6,11,-125]]
-      : a.backdrop === 'cabin' ? [[-44,17,-112],[34,21,-118],[-70,14,-70],[68,15,-75]]
-      : [[-40,30,-118],[36,36,-120],[-66,26,-78],[66,24,-80],[2,18,-132]];
-    spots.forEach(([x, h, z], n) => {
-      const m = A.instance(A.template(a.backdrop, { height: h }));
-      m.position.set(x, -1, z); m.rotation.y = n * 1.7; far.add(m);
+    a.backdrop.forEach(([name, x, h, z], n) => {
+      const m = A.instance(A.template(name, { height: h }));
+      // door ke pahar dhund mein gum na hon, bas thora halka rang
+      m.traverse(o => { if (o.isMesh) { o.material = hazy(o.material, a.fog); o.frustumCulled = false; } });
+      m.position.set(x, -h * .12, z); m.rotation.y = n * 1.7; far.add(m);
     });
     layout();
   }
@@ -102,6 +216,9 @@ SH.world = (() => {
     const total = CHUNKS * chunkLen;
     chunks.forEach((c, i) => { c.position.z = ((i * chunkLen + offset) % total) - total + chunkLen * 2; });
   }
-  function update(dz) { offset += dz; layout(); }
-  return { init, assetsFor, setArea, update, get area() { return areaIndex; }, get offset() { return offset; } };
+  function update(dz) {
+    offset += dz; layout();
+    BEND.value.set(.0042 * Math.sin(offset * .016) + .001 * Math.sin(offset * .041), .0007 * Math.sin(offset * .023 + 2) - .0003);
+  }
+  return { init, assetsFor, setArea, update, skyView, roadHeight, bend: BEND.value, get area() { return areaIndex; }, get offset() { return offset; } };
 })();
