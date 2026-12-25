@@ -3,6 +3,7 @@ Vehicles (CC BY 4.0): Vehicle - Jeep Wrangler by Thcyrax; Stylized Jeep by wicke
 Birds (CC BY 4.0, changed): "Low Poly Bird (Animated)" by Charlie Tinley; "A bird" by supFOLLOWboy (wing animation added).
 Ostrich (CC BY 4.0, changed: simplified, run animation added): "ostrich" by ap-school.
 Sounds (CC BY 4.0, edited): "Engine 3" by JustInvoke -- https://freesound.org/s/446123/ ; "evil trolls.wav" by michellelindemann1 -- https://freesound.org/s/523941/
+Weather sounds (trimmed and converted): "Wind steady loop (Weather & Nature SFX Free)" by heyheytheree -- https://freesound.org/s/874077/ (CC BY 4.0); "WEATHER-THUNDER, LIGHTNING-Loud, crackling thunder in mid-sized quiet city, some seagulls-0001.wav" by JoniHeinonen -- https://freesound.org/s/169158/ (CC BY 3.0); "Soft Rain Loop" by _lynks -- https://freesound.org/s/595717/ (CC0).
 Sound (CC0): "Water Birds - 5.wav" by SpaceJoe -- https://freesound.org/s/510945/
 Licence: https://creativecommons.org/licenses/by/4.0/
 Ghost and zombies: Quaternius.
