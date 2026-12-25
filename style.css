@@ -25,7 +25,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .coin::before,.wallet::before{content:"";display:inline-block;width:22px;height:22px;margin-right:6px;background:url(ui/coin.webp) center/contain no-repeat;vertical-align:middle}
 .pi{width:30px;height:30px;vertical-align:middle}
 #powers button img{width:38px;height:38px;pointer-events:none}
-#powers button span{position:absolute;width:1px;height:1px;overflow:hidden}
+#powers button span{position:absolute;right:100%;margin-right:6px;font-size:11px;font-weight:900;text-shadow:0 1px 3px #000,0 0 6px #000;pointer-events:none;white-space:nowrap}
 #powers button b{position:absolute;right:-6px;bottom:-6px;min-width:22px;border-radius:11px;background:#101a33;border:2px solid #6fe3ff;font-size:13px;line-height:18px}
 #hCoins{color:#ffd54a;flex-direction:row;align-items:center}
 #bossbar{position:absolute;left:12%;right:12%;top:calc(116px + env(safe-area-inset-top));text-align:center;text-shadow:0 2px 3px #000}
@@ -166,4 +166,37 @@ img{-webkit-user-drag:none}
   #screen.v-home .tile span{font-size:11px}
   #screen.v-home .btn.big{min-height:46px;border-width:10px 20px;font-size:16px}
   #screen.v-home>.dock p{display:none}
+}
+
+/* garage */
+.stagegap{height:28vh;min-height:150px}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;width:100%;max-width:420px}
+.tab{min-width:0;padding:9px 2px;border-radius:12px;border:2px solid #c9772a;background:#3a2420f2;font-size:13px;font-weight:900}
+.tab.on{background:linear-gradient(#ffd54a,#f29c1f);color:#2a1b05}
+.cars{display:flex;gap:8px;width:100%;max-width:420px;overflow-x:auto;padding:2px 1px 6px;touch-action:pan-x pan-y;scrollbar-width:none}
+.chipcar{flex:none;min-width:104px;padding:7px 10px;border-radius:12px;border:2px solid #ffffff38;background:#101a33e6;display:flex;flex-direction:column;align-items:center;gap:2px}
+.chipcar b{font-size:13px}.chipcar small{font-size:11px;color:#ffd54a}
+.chipcar.on{border-color:#ffd54a;background:#3a2420}
+.card .name{display:flex;flex-direction:column;align-items:flex-start;text-align:left;background:none;padding:0;min-width:0;flex:1;gap:1px}
+.card.item{border-width:16px}
+.card.item.on .name b{color:#ffd54a}
+.card.item .btn{flex:none}
+#screen.v-garage{background:linear-gradient(transparent 34%,#0d1530e0 50%)}
+@media (orientation:landscape) and (max-height:600px){
+  #screen.v-garage{align-items:flex-end;padding-right:3vw;background:none}
+  #screen.v-garage>*{width:46vw;max-width:400px}
+  #screen.v-garage>.back{width:48px}
+  #screen.v-garage>.wallet{width:auto;position:absolute;left:70px;top:14px}
+  #screen.v-garage>.stagegap{display:none}
+}
+
+#screen.v-garage{overflow:hidden;gap:8px}
+#screen.v-garage>.stagegap{flex:none;height:24vh;min-height:120px}
+#screen.v-garage>.glist{flex:1 1 0;min-height:0;width:100%;max-width:440px;overflow-y:auto;touch-action:pan-y;display:flex;flex-direction:column;align-items:center;gap:8px;padding-bottom:10px}
+.glist>*{flex:none}
+@media (orientation:landscape) and (max-height:600px){
+  #screen.v-garage>*{max-width:400px}
+  #screen.v-garage h2{font-size:20px}
+  #screen.v-garage>.glist{width:46vw}
+  .tab{padding:6px 2px}
 }
