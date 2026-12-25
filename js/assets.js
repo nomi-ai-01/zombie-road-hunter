@@ -68,6 +68,56 @@ SH.assets = (() => {
     for (const p of parts) { const k = sig(p.mat, p.geo); if (!by.has(k)) by.set(k, { mat:p.mat, list:[] }); by.get(k).list.push(p.geo); }
     return [...by.values()].map(e => ({ mat:e.mat, geo: e.list.length === 1 ? e.list[0] : merge(e.list) }));
   }
+  // jin gaariyon mein pahiye alag node nahi, un ke pahiye shakal se pehchan kar alag karo
+  function islands(geo) {
+    const p = geo.attributes.position.array, idx = geo.index.array, seen = new Map(), id = new Int32Array(p.length / 3), up = [];
+    for (let i = 0; i < id.length; i++) {
+      const k = Math.round(p[i*3]*500) + ',' + Math.round(p[i*3+1]*500) + ',' + Math.round(p[i*3+2]*500);
+      let v = seen.get(k); if (v === undefined) { v = up.length; up.push(v); seen.set(k, v); } id[i] = v;
+    }
+    const find = a => { while (up[a] !== a) a = up[a] = up[up[a]]; return a; };
+    for (let t = 0; t < idx.length; t += 3) for (const j of [1,2]) { const a = find(id[idx[t]]), b = find(id[idx[t+j]]); if (a !== b) up[a] = b; }
+    const out = new Map(), v = new T.Vector3();
+    for (let t = 0; t < idx.length; t += 3) {
+      const r = find(id[idx[t]]); let c = out.get(r); if (!c) out.set(r, c = { tris:[], box:new T.Box3() });
+      c.tris.push(t); for (let j = 0; j < 3; j++) c.box.expandByPoint(v.fromArray(p, idx[t+j] * 3));
+    }
+    return [...out.values()];
+  }
+  function extract(geo, tris) {
+    const idx = geo.index.array, map = new Map(), list = [], out = new T.BufferGeometry(), next = [];
+    for (const t of tris) for (let j = 0; j < 3; j++) { const o = idx[t+j]; let n = map.get(o); if (n === undefined) { n = list.length; list.push(o); map.set(o, n); } next.push(n); }
+    for (const [name, a] of Object.entries(geo.attributes)) {
+      const k = a.itemSize, arr = new Float32Array(list.length * k);
+      list.forEach((o, n) => { for (let j = 0; j < k; j++) arr[n*k+j] = a.array[o*k+j]; });
+      out.setAttribute(name, new T.BufferAttribute(arr, k));
+    }
+    out.setIndex(next); out.computeBoundingBox(); return out;
+  }
+  function splitWheels(items) {
+    const all = [];
+    for (const it of items) for (const c of islands(it.geo)) { c.it = it; c.d = c.box.getSize(new T.Vector3()); c.c = c.box.getCenter(new T.Vector3()); all.push(c); }
+    const quad = v => (v.x > 0 ? 1 : 0) + (v.z > 0 ? 2 : 0), seeds = [];
+    for (const c of all) {
+      const d = c.d; if (d.y < .45 || d.y > 1.5 || Math.abs(d.y - d.z) > d.y * .16 || d.x > d.y * .9 || d.x < .08 || Math.abs(c.c.x) < .35 || c.box.min.y > .2) continue;
+      const q = quad(c.c); if (!seeds[q] || d.y > seeds[q].d.y) seeds[q] = c;
+    }
+    if (seeds.filter(Boolean).length < 4) return items;
+    for (const c of all) {
+      const q = quad(c.c), w = seeds[q], r = w.d.y / 2;
+      if (Math.abs(c.c.y - w.c.y) < r * .6 && Math.abs(c.c.z - w.c.z) < r * .6 && Math.abs(c.c.x - w.c.x) < Math.max(w.d.x, .25) * .9 && c.d.y <= w.d.y * 1.05 && c.d.z <= w.d.y * 1.05) c.wheel = q;
+    }
+    const keys = [{}, {}, {}, {}], out = [];
+    for (const it of items) {
+      const mine = all.filter(c => c.it === it);
+      if (!mine.some(c => c.wheel !== undefined)) { out.push(it); continue; }
+      for (const q of [undefined, 0, 1, 2, 3]) {
+        const tris = mine.filter(c => c.wheel === q).flatMap(c => c.tris);
+        if (tris.length) out.push({ mat:it.mat, geo:extract(it.geo, tris), wheel:q === undefined ? null : keys[q] });
+      }
+    }
+    return out;
+  }
   /* template: { parts:[{mat,geo}], wheels:[{parts,center}], size:Vector3 }
      opts: height | length, yaw, std, wheels */
   function template(name, opts = {}) {
@@ -94,18 +144,25 @@ SH.assets = (() => {
     const norm = new T.Matrix4().makeScale(s, s, s).multiply(new T.Matrix4().makeTranslation(-center.x, -box.min.y, -center.z));
     for (const it of items) { it.geo.applyMatrix4(norm); it.geo.computeBoundingBox(); }
     // pahiye: sirf woh node jo sach mein pahiya lagta hai (patla x, gol y-z)
+    let list2 = items;
+    if (opts.wheels && new Set(items.filter(i => i.wheel).map(i => i.wheel)).size < 4) list2 = splitWheels(items);
     const groups = new Map();
-    for (const it of items) if (it.wheel) { if (!groups.has(it.wheel)) groups.set(it.wheel, []); groups.get(it.wheel).push(it); }
-    const wheels = [];
+    for (const it of list2) if (it.wheel) { if (!groups.has(it.wheel)) groups.set(it.wheel, []); groups.get(it.wheel).push(it); }
+    const wheels = [], spots = [];
     for (const list of groups.values()) {
+      const b = new T.Box3(); list.forEach(i => b.union(i.geo.boundingBox)); const c = b.getCenter(new T.Vector3()), r = b.getSize(new T.Vector3()).y / 2;
+      const same = spots.find(s => Math.sign(s.c.x) === Math.sign(c.x) && Math.hypot(s.c.y - c.y, s.c.z - c.z) < Math.max(s.r, r) * .5);
+      if (same) { same.list.push(...list); same.r = Math.max(same.r, r); } else spots.push({ c, r, list:[...list] });
+    }
+    for (const { list } of spots) {
       const b = new T.Box3(); list.forEach(i => b.union(i.geo.boundingBox));
       const d = b.getSize(new T.Vector3()), c = b.getCenter(new T.Vector3());
       if (d.x < d.y * .95 && Math.abs(d.y - d.z) < d.y * .2 && Math.abs(c.x) > .2) {
         list.forEach(i => { i.geo.translate(-c.x, -c.y, -c.z); i.spin = true; });
-        wheels.push({ parts: mergeParts(list), center: c });
+        wheels.push({ parts: mergeParts(list), center: c, radius: d.y / 2 });
       }
     }
-    const tpl = { parts: mergeParts(items.filter(i => !i.spin)), wheels, size: size.multiplyScalar(s) };
+    const tpl = { parts: mergeParts(list2.filter(i => !i.spin)), wheels, size: size.multiplyScalar(s) };
     baked.set(key, tpl); return tpl;
   }
   function instance(tpl, { shadow = false } = {}) {

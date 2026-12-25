@@ -14,7 +14,7 @@ SH.game = (() => {
     heat:0, hot:false, cool:0, shield:0, invul:0, firing:false, time:0, over:false, hitsTaken:0,
     boss:null, bossDone:false, endT:0, timers:{}, nextBossKills:0, areaTimer:0, result:null
   };
-  let enemies = [], hazards = [], bullets = [], pickups = [], debris = [], dying = [];
+  let enemies = [], hazards = [], bullets = [], pickups = [], debris = [], dying = [], puffs = [];
   const pool = new Map();
 
   function glowTexture(inner, outer) {
@@ -42,21 +42,53 @@ SH.game = (() => {
   // ---- car aur gun ----
   function equip(ci = S.data.car, gi = S.data.gun) {
     const c = SH.CARS[ci];
-    const tpl = A.template(c.id, { length:3.7, yaw:c.yaw, std:true, wheels:true });
-    car.body.clear(); const m = A.instance(tpl, { shadow }); car.body.add(m); car.wheels = m.userData.wheels;
+    car.body.clear(); const built = buildCar(ci, gi, shadow); car.body.add(built.group); car.wheels = built.wheels; car.tpl = built.tpl;
+    // nuqsaan dikhane ke liye is gaari ke apne material
+    const own = new Map(); car.paint = [];
+    built.group.traverse(o => { if (!o.isMesh) return; let m = own.get(o.material); if (!m) { m = o.material.clone(); own.set(o.material, m); car.paint.push([m, o.material.color.clone()]); } o.material = m; });
+    car.hurtLook = 0;
     if (!car.blob) { car.blob = new T.Mesh(markerGeo, shadowMat); car.blob.scale.set(3.4, 1, 5); car.blob.position.y = .04; car.group.add(car.blob); }
     // har pahiye ki jagah (suspension ke liye)
     for (const w of car.wheels) w.userData.y0 = w.position.y;
     car.points = car.wheels.length === 4 ? car.wheels.map(w => [w.position.x, w.position.z]) : [[-.8,-1.2],[.8,-1.2],[-.8,1.2],[.8,1.2]];
     car.ground = car.points.map(() => 0);
-    const gun = A.instance(A.template(SH.GUNS[gi].model, { length:1.25 + gi * .1 }), { shadow });
-    // gun ka dasta chhat ke andar, taake hawa mein na lage
-    const h = tpl.size.y - gun.userData.size.y * .22; gun.position.set(0, h - .06, .1); car.body.add(gun); car.gun = gun;
-    car.muzzle = new T.Vector3(0, h - .06 + gun.userData.size.y * .7, .1 - gun.userData.size.z / 2);
+    car.gun = built.gun; car.muzzle = built.muzzle;
     flash.position.copy(car.muzzle);
     seatDriver(c);
     car.carIndex = ci; car.gunIndex = gi;
   }
+
+  const fitted = slot => SH.PARTS.find(p => p.id === S.data.parts.on[slot]);
+  // gaari + lage hue parts + gun. Khel aur garage dono yahi istemal karte hain
+  function buildCar(ci, gi, cast = false) {
+    const c = SH.CARS[ci], G = SH.GUNS[gi], group = new T.Group();
+    const tpl = A.template(c.id, { length:3.7, yaw:c.yaw, std:true, wheels:true });
+    const body = A.instance(tpl, { shadow:cast }); group.add(body);
+    let wheels = body.userData.wheels;
+    const tyre = fitted('tyre');
+    if (tyre && wheels.length) wheels.forEach((w, i) => {
+      const r = tpl.wheels[i].radius; w.clear();
+      const t = A.instance(A.template(tyre.model, { height:r * 2.04 }), { shadow:cast }); t.position.y = -r * 1.02;
+      if (w.position.x < 0) t.rotation.y = Math.PI;
+      w.add(t);
+    });
+    const front = fitted('bumper');
+    if (front) { const b = A.instance(A.template(front.model, { length:tpl.size.x * .82 }), { shadow:cast }); b.position.set(0, .36, -tpl.size.z / 2 + .08); group.add(b); }
+    const wing = fitted('spoiler');
+    if (wing) { const b = A.instance(A.template(wing.model, { length:tpl.size.x * .68 }), { shadow:cast }); const z = tpl.size.z * .36;
+      body.updateMatrixWorld(true);   // piche ki chhat ki oonchai naap kar spoiler wahin rakho
+      const hits = [-.5, 0, .5].map(x => new T.Raycaster(new T.Vector3(x, 9, z), new T.Vector3(0, -1, 0)).intersectObject(body, true)[0]).filter(Boolean);
+      b.position.set(0, (hits.length ? Math.max(...hits.map(h => h.point.y)) : tpl.size.y * .6) - .05, z); group.add(b); }
+    const gun = A.instance(A.template(G.model, { length:G.len }), { shadow:cast });
+    // gun ka dasta chhat ke andar, taake hawa mein na lage
+    const h = tpl.size.y - gun.userData.size.y * .22 - .06; gun.position.set(0, h, .1); group.add(gun);
+    const muzzle = new T.Vector3(0, h + gun.userData.size.y * .7, .1 - gun.userData.size.z / 2);
+    return { group, wheels, gun, muzzle, tpl };
+  }
+  // is gaari/gun/parts ke liye kaun si files chahiye
+  const carAssets = (ci = S.data.car, gi = S.data.gun) => [SH.CARS[ci].id, SH.GUNS[gi].model, ...Object.values(S.data.parts.on).map(id => SH.PARTS.find(p => p.id === id).model)];
+  const stats = c => ({ handling:c.handling + (S.data.parts.on.tyre === 'racing' ? 2 : 0), lives:c.lives + (S.data.parts.on.tyre === 'truck' ? 1 : 0),
+    bonus:c.bonus + (S.data.parts.on.spoiler ? .15 : 0) });
 
   // ---- police driver: khuli gaari mein baitha, band gaari ho to menu mein saath khara ----
   const OFFICER = 1.65;
@@ -131,9 +163,20 @@ SH.game = (() => {
     }
     if (RIG[type]) return rigged(type, RIG[type][1]);
     if (type === 'ghost' || type.startsWith('zombie')) return A.animated(type, HEIGHT[type], shadow);
-    const spec = { rock:{height:1.7}, wall:{length:3}, roadblock:{length:3.4}, lifebox:{height:1.2}, bullet:{length:1}, debris_nut:{length:.35}, debris_bolt:{length:.45}, debris_plate:{length:.6}, debris_tire:{length:.6}, x_wreck:{length:3.2}, x_couch:{length:2.7} }[type];
-    if (type === 'bullet') { const g = new T.Group(), m = A.instance(A.template('bullet', { height:.75 })); m.rotation.x = -Math.PI/2; g.add(m);
-      const glow = new T.Sprite(flashMat); glow.scale.set(.8,.8,1); g.add(glow); return g; }
+    const spec = { rock:{height:1.7}, wall:{length:3}, roadblock:{length:3.4}, lifebox:{height:1.2}, bullet:{length:1}, debris_nut:{length:.35}, debris_bolt:{length:.45}, debris_plate:{length:.6}, debris_tire:{length:.6}, k_door:{height:1}, k_bumper:{length:1.7}, x_wreck:{length:3.2}, x_couch:{length:2.7} }[type];
+    if (type.startsWith('ammo:')) {
+      const a = SH.AMMO[type.slice(5)], g = new T.Group();
+      const m = A.instance(A.template(a.model, a.stand ? { height:a.size } : { length:a.size }));
+      if (a.stand) m.rotation.x = -Math.PI/2; else m.position.y = -m.userData.size.y / 2;
+      g.add(m);
+      const glow = new T.Sprite(new T.SpriteMaterial({ map:glowTexture(`rgba(${a.color},.95)`, `rgba(${a.color},0)`), blending:T.AdditiveBlending, depthWrite:false, transparent:true }));
+      glow.scale.set(1,1,1); glow.position.z = a.size * .5; g.add(glow); return g;
+    }
+    if (type === 'gun_smoke') {
+      const g = new T.Group(), m = A.instance(A.template('gun_smoke', { height:.6 })); g.add(m);
+      const mat = m.children[0].material.clone(); mat.transparent = true; mat.depthWrite = false; mat.color.set(0x55565c);
+      m.traverse(x => { if (x.isMesh) x.material = mat; }); g.userData.mat = mat; return g;
+    }
     if (type === 'lifebox') { const g = new T.Group(), m = A.instance(A.template('lifebox', spec), { shadow });
       const green = new T.MeshLambertMaterial({ color:0x35e05a, emissive:0x0c5a1c });
       m.traverse(x => { if (x.isMesh) x.material = green; }); g.add(m);
@@ -142,8 +185,8 @@ SH.game = (() => {
   }
 
   function assetsFor(level, endless) {
-    const list = ['bullet','lifebox','wall','roadblock','x_wreck','x_couch','rock','ghost','ostrich','zombie','zombie_green','debris_nut','debris_bolt','debris_plate','debris_tire',
-      SH.CARS[S.data.car].id, SH.GUNS[S.data.gun].model];
+    const list = ['lifebox','wall','roadblock','x_wreck','x_couch','rock','ghost','ostrich','zombie','zombie_green','debris_nut','debris_bolt','debris_plate','debris_tire',
+      'k_door','k_bumper','gun_smoke','gun_missile', SH.AMMO[SH.GUNS[S.data.gun].ammo].model, ...carAssets()];
     if (endless) { list.push('brute'); if (SH.CONFIG.TRIPO_MODELS) list.push('troll'); SH.AREAS.forEach(a => list.push(...a.birds)); SH.AREAS.forEach((a, i) => list.push(...W.assetsFor(i))); }
     else { const c = SH.level(level), b = SH.boss(level); list.push(b.model, ...SH.AREAS[c.area].birds, ...W.assetsFor(c.area)); }
     if (SH.CONFIG.TRIPO_MODELS) list.push('police');
@@ -151,7 +194,7 @@ SH.game = (() => {
   }
 
   function clearAll() {
-    for (const l of [enemies, hazards, bullets, pickups, debris, dying]) { for (const e of l) { release(e.obj); if (e.marker) fxGroup.remove(e.marker); } l.length = 0; }
+    for (const l of [enemies, hazards, bullets, pickups, debris, dying, puffs]) { for (const e of l) { release(e.obj); if (e.marker) fxGroup.remove(e.marker); } l.length = 0; }
     fxGroup.clear();
   }
 
@@ -172,10 +215,10 @@ SH.game = (() => {
     st.cfg = endless ? endlessCfg() : SH.level(level);
     const c = SH.CARS[S.data.car];
     equip();
-    Object.assign(st, { running:true, over:false, result:null, score:0, lives:c.lives, maxLives:c.lives, kills:0, coinsRun:0, heat:0, hot:false,
-      cool:0, shield:0, invul:1.5, firing:false, hitsTaken:0, boss:null, bossDone:false, endT:0, nextBossKills:30, areaTimer:75,
+    Object.assign(st, { running:true, over:false, result:null, score:0, lives:stats(c).lives, maxLives:stats(c).lives, kills:0, coinsRun:0, heat:0, hot:false,
+      cool:0, shield:0, armor:S.data.parts.on.bumper ? 1 : 0, smokeT:0, invul:1.5, firing:false, hitsTaken:0, boss:null, bossDone:false, endT:0, nextBossKills:30, areaTimer:75,
       timers:{ fly:1.2, ground:4, rock:4.5, wall:7, box:14 } });
-    car.x = car.tx = 0; car.group.position.set(0,0,0);
+    park();
     events('hud'); events('music', SH.AREAS[st.cfg.area].music);
   }
   function stop() {
@@ -185,10 +228,11 @@ SH.game = (() => {
 
   // gaari ko sidha aur sarak ke beech mein khara karo (menu ke liye)
   function park() {
-    car.x = car.tx = 0; car.lean = 0; car.group.position.set(0,0,0);
+    car.x = car.tx = 0; car.lean = 0; car.vx = 0; car.steer = 0; car.group.position.set(0,0,0);
     if (car.body) { car.body.position.set(0,0,0); car.body.rotation.set(0,0,0); }
     Object.assign(ride, { y:0, vy:0, pitch:0, vp:0, roll:0, vr:0, wait:0 });
-    for (const w of car.wheels || []) w.position.y = w.userData.y0;
+    for (const w of car.wheels || []) { w.position.y = w.userData.y0; w.rotation.set(0,0,0); }
+    paint(0);
   }
 
   // ---- spawn ----
@@ -264,7 +308,7 @@ SH.game = (() => {
     pops.push({ s, t:0, size });
   }
   let pops = [];
-  function addCoins(n) { n = Math.round(n * (1 + SH.CARS[S.data.car].bonus)); S.data.coins += n; st.coinsRun += n; return n; }
+  function addCoins(n) { n = Math.round(n * (1 + stats(SH.CARS[S.data.car]).bonus)); S.data.coins += n; st.coinsRun += n; return n; }
 
   function damage(e, amount) {
     if (e.dead) return;
@@ -293,10 +337,35 @@ SH.game = (() => {
   function vibrate(ms) { if (S.data.vib && navigator.vibrate) try { navigator.vibrate(ms); } catch (e) {} }
   function hurt() {
     if (!st.running || st.invul > 0 || st.shield > 0 || st.over) return false;
-    st.lives--; st.hitsTaken++; st.invul = 1.4; SH.audio.sfx('hurt'); vibrate(90); events('hurt'); events('hud');
+    if (st.armor > 0) { st.armor = 0; st.invul = 1.4; SH.audio.sfx('crash'); vibrate(60); events('toast','Steel bumper took the hit!'); sparks(car.x, .8, -1.8, 10, 6); return true; }
+    st.lives--; st.hitsTaken++; st.invul = 1.4; breakPart(st.maxLives - st.lives); SH.audio.sfx('hurt'); vibrate(90); events('hurt'); events('hud');
     sparks(car.x, 1.2, 0, 8, 6);
     if (st.lives <= 0) finish(false);
     return true;
+  }
+  // ---- gaari ka nuqsaan: hissa toot kar urta hai, rang kala parta hai, dhuaan nikalta hai ----
+  function breakPart(n) {
+    const type = ['k_door','k_bumper','debris_tire','debris_plate','debris_plate'][Math.min(n - 1, 4)];
+    const o = make(type), side = Math.random() < .5 ? -1 : 1; o.position.set(car.x + side * .9, 1.2, -.2);
+    debris.push({ obj:o, vx:side * rnd(3,6), vy:rnd(6,9), vz:rnd(2,5), life:1.3 });
+  }
+  function paint(n) {
+    if (car.hurtLook === n) return; car.hurtLook = n;
+    const k = Math.max(.42, 1 - n * .17);
+    for (const [m, base] of car.paint || []) m.color.copy(base).multiplyScalar(k);
+  }
+  function smoke(dt, n) {
+    if (n > 0 && (st.smokeT -= dt) <= 0 && puffs.length < 14) {
+      st.smokeT = Math.max(.09, .34 - n * .06);
+      const o = make('gun_smoke'); o.position.set(car.x + rnd(-.4,.4), 1.35, -1.25); puffs.push({ obj:o, t:0 });
+    }
+  }
+  function puffTick(dt) {
+    for (let i = puffs.length - 1; i >= 0; i--) {
+      const p = puffs[i]; p.t += dt; const k = p.t / .9;
+      p.obj.position.y += 2.2 * dt; p.obj.position.z += 4 * dt; p.obj.scale.setScalar(.4 + k * 1.3); p.obj.userData.mat.opacity = Math.max(0, .75 * (1 - k));
+      if (k >= 1) { release(p.obj); puffs.splice(i,1); }
+    }
   }
   function finish(win) {
     if (st.over) return;
@@ -328,25 +397,35 @@ SH.game = (() => {
     if (i === 2) { st.lives++; events('toast','+1 life'); SH.audio.sfx('pickup'); }
     if (i === 1) {
       events('toast','Rocket strike!'); SH.audio.sfx('boom'); vibrate(80);
-      for (const e of [...enemies]) if (e.z > -70) { boomAt(e.x, e.y+1, e.z, 4); damage(e, e.boss ? 14 : 99); }
+      const targets = enemies.filter(e => e.z > -70);
+      targets.forEach((e, k) => fireAmmo('missile', car.x + (k % 2 ? .8 : -.8), e, { dmg:e.boss ? 14 : 99, speed:55, big:true }));
+      for (const x of [-2.6, 2.6]) fireAmmo('missile', car.x + x * .3, null, { dmg:0, speed:60, aimX:car.x + x });
       for (const h of [...hazards]) if (h.z > -60 && h.z < 0) { boomAt(h.x, 1, h.z, 4); sparks(h.x,1,h.z,6); removeHazard(h); }
     }
     S.progress('power'); S.write(); events('hud'); return true;
   }
   function removeHazard(h) { const i = hazards.indexOf(h); if (i < 0) return; hazards.splice(i,1); release(h.obj); if (h.marker) fxGroup.remove(h.marker); }
 
+  function fireAmmo(kind, x, target, o = {}) {
+    const obj = make('ammo:' + kind); obj.position.set(x, car.muzzle.y, car.muzzle.z);
+    bullets.push({ obj, target, x:o.aimX ?? x, dmg:o.dmg, splash:o.splash || 0, speed:o.speed || SH.AMMO[kind].speed, big:o.big });
+  }
   function shoot() {
     const gun = SH.GUNS[car.gunIndex];
-    st.cool = gun.rate; st.heat += .082; if (st.heat >= 1) { st.heat = 1; st.hot = true; events('toast','Gun overheated!'); }
-    let best = null, bd = 1e9;
-    for (const e of enemies) {
-      if (e.z > 0 || e.z < -58) continue;
-      const d = -e.z + Math.abs(e.x - car.x) * 1.6 + (e.boss ? 14 : 0);
-      if (d < bd) { bd = d; best = e; }
-    }
-    const o = make('bullet'); o.position.set(car.x, car.muzzle.y, car.muzzle.z);
-    bullets.push({ obj:o, target:best, x:car.x });
+    st.cool = gun.rate; st.heat += gun.heat; if (st.heat >= 1) { st.heat = 1; st.hot = true; events('toast','Gun overheated!'); }
+    const near = enemies.filter(e => e.z <= 0 && e.z >= -58).map(e => [-e.z + Math.abs(e.x - car.x) * 1.6 + (e.boss ? 14 : 0), e]).sort((a, b) => a[0] - b[0]).map(v => v[1]);
+    const dmg = gun.dmg + SH.CARS[car.carIndex].dmg, opt = { dmg, splash:gun.splash };
+    if (gun.mode === 'twin') for (const s of [-.4, .4]) fireAmmo(gun.ammo, car.x + s, near[0] || null, opt);
+    else if (gun.mode === 'spread') [0,1,2].forEach(k => fireAmmo(gun.ammo, car.x, near[k] || near[0] || null, { ...opt, aimX:car.x + (k - 1) * 9 }));
+    else fireAmmo(gun.ammo, car.x, near[0] || null, opt);
     SH.audio.sfx('shot');
+  }
+  function hitBy(b, e, at) {
+    if (e) damage(e, b.dmg);
+    if (b.big || b.splash) { boomAt(at.x, at.y, at.z, b.big ? 4.5 : b.splash * 1.2); SH.audio.sfx('crash'); }
+    if (!b.splash) return;
+    for (const o of [...enemies]) if (o !== e && !o.dead && Math.hypot(o.x - at.x, o.z - at.z) < b.splash) damage(o, b.dmg * .6);
+    for (const h of [...hazards]) if (h.kind === 'rock' && Math.hypot(h.x - at.x, h.z - at.z) < b.splash) { sparks(h.x,1,h.z,6); removeHazard(h); }
   }
 
   // ---- update ----
@@ -356,6 +435,7 @@ SH.game = (() => {
     for (let i = debris.length - 1; i >= 0; i--) { const d = debris[i]; d.vy -= 22 * dt; const p = d.obj.position; p.x += d.vx*dt; p.y = Math.max(.1, p.y + d.vy*dt); p.z += d.vz*dt; d.obj.rotation.x += 9*dt; d.obj.rotation.y += 7*dt; if ((d.life -= dt) < 0) { release(d.obj); debris.splice(i,1); } }
     for (let i = pops.length - 1; i >= 0; i--) { const p = pops[i]; p.t += dt; const k = p.t / .28; p.s.scale.setScalar(p.size * (.5 + k)); p.s.material.opacity = Math.max(0, 1 - k); if (k >= 1) { fxGroup.remove(p.s); p.s.material.dispose(); pops.splice(i,1); } }
     for (let i = dying.length - 1; i >= 0; i--) { const d = dying[i]; d.life -= dt; if (st.cfg && !d.still) d.obj.position.z += st.cfg.speed * dt; const u = d.obj.userData; if (u.mixer) u.mixer.update(dt); if (d.tumble) { d.obj.rotation.x += 10*dt; d.obj.scale.multiplyScalar(Math.max(0, 1 - 2.5*dt)); } if (d.life < 0) { release(d.obj); dying.splice(i,1); } }
+    puffTick(dt);
     if (!st.running) return;
 
     st.time += dt;
@@ -366,17 +446,20 @@ SH.game = (() => {
     const c = st.cfg, speed = c.speed;
     W.update(speed * dt);
 
-    // car
-    const h = SH.CARS[car.carIndex].handling;
-    const prev = car.x, step = h * dt, diff = car.tx - car.x;
-    car.x += Math.abs(diff) <= step ? diff : Math.sign(diff) * step;
+    // car: pehle aage ke pahiye murte hain, phir gaari us taraf jati hai
+    const h = stats(SH.CARS[car.carIndex]).handling;
+    const prev = car.x, diff = car.tx - car.x, want = clamp(diff * 9, -h, h);
+    car.vx = (car.vx || 0) + (want - (car.vx || 0)) * Math.min(1, dt * 11);
+    car.x += Math.abs(car.vx * dt) >= Math.abs(diff) ? diff : car.vx * dt;
     const vx = (car.x - prev) / Math.max(dt, 1e-4);
     car.group.position.x = car.x;
-    car.lean = (car.lean || 0) + (-vx * .008 - (car.lean || 0)) * Math.min(1, dt*10);
+    car.lean = (car.lean || 0) + (-vx * .009 - (car.lean || 0)) * Math.min(1, dt*10);
     car.body.rotation.z = car.lean;
-    car.body.rotation.y += (-vx * .014 - car.body.rotation.y) * Math.min(1, dt*10);
+    car.body.rotation.y += (clamp(-vx * .026, -.27, .27) - car.body.rotation.y) * Math.min(1, dt*9);
+    car.steer = (car.steer || 0) + (clamp(-want * .06, -.5, .5) - (car.steer || 0)) * Math.min(1, dt*14);
     drive(dt);
-    for (const w of car.wheels) w.rotation.x -= speed * dt / .55;
+    for (const w of car.wheels) { w.rotation.order = 'YXZ'; w.rotation.x -= speed * dt / .55; w.rotation.y = w.position.z < 0 ? car.steer : 0; }
+    paint(st.maxLives - st.lives); smoke(dt, st.maxLives - st.lives);
     st.invul -= dt; st.shield -= dt;
     car.body.visible = st.invul <= 0 || st.shield > 0 || Math.floor(st.invul * 12) % 2 === 0;
     shieldMesh.visible = st.shield > 1.5 || (st.shield > 0 && Math.floor(st.shield * 8) % 2 === 0);
@@ -386,7 +469,7 @@ SH.game = (() => {
     st.heat = Math.max(0, st.heat - dt * (st.firing && !st.hot ? .19 : .45));
     if (st.hot && st.heat < .3) st.hot = false;
     if (st.firing && !st.hot && st.cool <= 0) shoot();
-    flash.visible = st.firing && st.cool > SH.GUNS[car.gunIndex].rate - .06;
+    flash.visible = st.firing && !st.hot && st.cool > SH.GUNS[car.gunIndex].rate - .05;
     if (flash.visible) { flash.scale.setScalar(rnd(1,1.5)); car.gun.position.z = .2; } else car.gun.position.z += (.1 - car.gun.position.z) * Math.min(1, dt*20);
 
     // boss / goal
@@ -438,10 +521,11 @@ SH.game = (() => {
     for (const b of [...bullets]) {
       const p = b.obj.position, e = b.target && !b.target.dead && enemies.includes(b.target) ? b.target : null;
       if (e) aim.set(e.x, e.y + (e.boss ? e.obj.userData.size?.y * .45 || 2 : .8), e.z); else aim.set(b.x, p.y, -80);
-      dir.subVectors(aim, p); const d = dir.length(), mv = 85 * dt;
+      dir.subVectors(aim, p); const d = dir.length(), mv = b.speed * dt;
       let gone = false;
-      if (d <= mv + (e ? e.hw * .5 : .5)) { gone = true; if (e) damage(e, SH.GUNS[car.gunIndex].dmg + SH.CARS[car.carIndex].dmg); }
+      if (d <= mv + (e ? e.hw * .5 : .5)) { gone = true; if (e) hitBy(b, e, { x:e.x, y:e.y + 1, z:e.z }); else if (b.splash) hitBy(b, null, aim); }
       else { dir.divideScalar(d); p.addScaledVector(dir, mv); b.obj.quaternion.setFromUnitVectors(Z, dir); }
+      if (!gone && !e && b.splash && p.z < -55) { gone = true; hitBy(b, null, p); }
       if (gone || p.z < -75 || p.z > 5) { bullets.splice(bullets.indexOf(b),1); release(b.obj); }
       if (st.over) return;
     }
@@ -487,7 +571,8 @@ SH.game = (() => {
       e.x += (Math.sin(e.t * (enraged ? 1.3 : .9)) * 3.3 - e.x) * Math.min(1, dt*2);
       e.y = baseY + (e.ground ? 0 : Math.sin(e.t*2.5) * .5);
       if ((e.attack -= dt) <= 0) {
-        e.attack = Math.max(1.5, 3 - st.cfg.n * .03) * (enraged ? .75 : 1);
+        e.attack = Math.max(1.15, (3 - st.cfg.n * .03) * (big(e) ? .74 : .84)) * (enraged ? .78 : 1);
+        if (big(e) && e.pattern % 4 === 0) e.extra = .6;   // giant ek ke baad doosra patthar bhi phenkta hai
         const n = e.pattern++ % 4;
         if (n === 1 && st.cfg.n >= 4) { // do lane, ek khali
           const gap = (Math.random()*3|0) - 1;
@@ -500,6 +585,7 @@ SH.game = (() => {
         else throwRock(clamp(car.x, -LIMIT, LIMIT), e);
         if (big(e) && e.mode === 'fight') { e.obj.userData.play(/Attack|Punch/, true); SH.audio.sfx('troll_hit'); e.swingT = 1.05; }
       }
+      if (e.extra > 0 && (e.extra -= dt) <= 0 && e.mode === 'fight' && st.cfg.n >= 10) throwRock(clamp(car.x, -LIMIT, LIMIT), e);
       if (e.swingT > 0 && (e.swingT -= dt) <= 0 && e.mode === 'fight') e.obj.userData.play(/Walk|Run/);
     } else if (e.mode === 'warn') {
       e.x += (e.tx - e.x) * Math.min(1, dt*5);
@@ -521,7 +607,7 @@ SH.game = (() => {
     h.marker = new T.Mesh(markerGeo, markerMat); h.marker.scale.set(3,1,3); h.marker.position.set(x,.06,h.z); fxGroup.add(h.marker);
   }
 
-  return { init, officerTick, setShadows, equip, assetsFor, start, stop, update, steerBy, usePower, state:st, car,
+  return { init, buildCar, carAssets, stats, officerTick, setShadows, equip, assetsFor, start, stop, update, steerBy, usePower, state:st, car,
     set firing(v) { st.firing = v && st.running; },
     set targetX(v) { car.tx = clamp(v, -LIMIT, LIMIT); },
     get lists() { return { enemies, hazards, bullets, pickups, debris }; },

@@ -1,6 +1,6 @@
 'use strict';
 SH.save = (() => {
-  const fresh = () => ({ coins:0, car:0, cars:[0], gun:0, pw:[2,2,2], unlocked:1, stars:{}, best:0,
+  const fresh = () => ({ coins:0, car:0, cars:[0], gun:0, guns:null, parts:null, pw:[2,2,2], unlocked:1, stars:{}, best:0,
     tut:false, music:true, sfx:true, vib:true, quality:'auto', mis:null });
   let d = fresh();
   const int = (v, lo, hi, def) => Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.floor(v))) : def;
@@ -14,6 +14,15 @@ SH.save = (() => {
   if (!d.cars.includes(0)) d.cars.push(0);
   d.car = d.cars.includes(d.car) ? d.car : 0;
   d.gun = int(d.gun, 0, SH.GUNS.length - 1, 0);
+  const tidy = () => {
+    if (!Array.isArray(d.guns)) d.guns = Array.from({ length:d.gun + 1 }, (_, i) => i);   // purana save: pehle upgrade level tha
+    d.guns = d.guns.filter(i => SH.GUNS[i]); if (!d.guns.includes(0)) d.guns.push(0);
+    if (!d.guns.includes(d.gun)) d.gun = 0;
+    const p = d.parts && typeof d.parts === 'object' ? d.parts : {};
+    d.parts = { own:(Array.isArray(p.own) ? p.own : []).filter(id => SH.PARTS.some(x => x.id === id)), on:{} };
+    for (const x of SH.PARTS) if (p.on && p.on[x.slot] === x.id && d.parts.own.includes(x.id)) d.parts.on[x.slot] = x.id;
+  };
+  tidy();
   d.pw = [0,1,2].map(i => int(d.pw && d.pw[i], 0, 99, 2));
   d.unlocked = int(d.unlocked, 1, SH.CONFIG.LEVELS, 1);
   d.stars = d.stars && typeof d.stars === 'object' ? d.stars : {};
@@ -21,7 +30,7 @@ SH.save = (() => {
   const api = {
     get data() { return d; },
     write() { try { localStorage.setItem(SH.CONFIG.SAVE_KEY, JSON.stringify(d)); } catch (e) {} },
-    reset() { const keep = { music:d.music, sfx:d.sfx, vib:d.vib, quality:d.quality }; d = Object.assign(fresh(), keep); api.write(); },
+    reset() { const keep = { music:d.music, sfx:d.sfx, vib:d.vib, quality:d.quality }; d = Object.assign(fresh(), keep); tidy(); api.write(); },
     // daily missions: tareekh ke hisab se 3
     missions() {
       const t = new Date(), day = `${t.getFullYear()}-${t.getMonth()+1}-${t.getDate()}`;

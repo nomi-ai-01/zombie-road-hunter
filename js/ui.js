@@ -44,12 +44,11 @@
   let crewMixer = null;
   async function showGarageCar(i) {
     const c = SH.CARS[i];
-    await A.need([c.id, SH.GUNS[S.data.gun].model, 'road_crack1', ...crew()]);
-    if (state.view !== 'garage' || state.garageCar !== i) return;
+    const gi = state.garageGun ?? S.data.gun, part = state.garagePart;
+    await A.need([...G.carAssets(i, gi), 'road_crack1', ...crew()]);
+    if (state.view !== 'garage' || state.garageCar !== i || (state.garageGun ?? S.data.gun) !== gi || state.garagePart !== part) return;
     turn.clear();
-    const tpl = A.template(c.id, { length:3.7, yaw:c.yaw, std:true, wheels:true });
-    turn.add(A.instance(tpl));
-    const gun = A.instance(A.template(SH.GUNS[S.data.gun].model, { length:1.25 + S.data.gun * .1 })); gun.position.set(0, tpl.size.y - gun.userData.size.y * .22 - .06, .1); turn.add(gun);
+    const built = G.buildCar(i, gi); turn.add(built.group);
     crewMixer = null;
     if (SH.CONFIG.TRIPO_MODELS) {
       const man = A.animated('police', 1.65, false, 'skin');
@@ -105,7 +104,7 @@
   }
 
   // ---- screens ----
-  const menuAssets = () => [...crew(), SH.CARS[S.data.car].id, SH.GUNS[S.data.gun].model, ...W.assetsFor(SH.level(S.data.unlocked).area)];
+  const menuAssets = () => [...crew(), ...G.carAssets(), ...W.assetsFor(SH.level(S.data.unlocked).area)];
   async function home() {
     if (state.busy) return;
     G.stop(); $('bossbar').hidden = true;
@@ -130,28 +129,58 @@
     }).join('');
     show('levels', `${back()}${wallet()}<h2>LEVELS</h2>${groups}${btn('home', img('home') + 'Back','alt')}`, true, { go:i => startRun(i, false) });
   }
+  const TABS = [['cars','Cars'],['guns','Guns'],['parts','Parts'],['power','Power-ups']];
   function garage(sel) {
+    if (state.view !== 'garage') { state.tab = 'cars'; state.garageGun = undefined; state.garagePart = ''; }
     const i = state.garageCar = sel ?? (state.view === 'garage' ? state.garageCar : S.data.car);
-    const c = SH.CARS[i], owned = S.data.cars.includes(i), using = S.data.car === i;
-    const g = SH.GUNS[S.data.gun], next = SH.GUNS[S.data.gun + 1];
-    const keep = screen.scrollTop, same = state.view === 'garage';
-    show('garage', `${back()}${wallet()}<h2>GARAGE</h2><div style="height:30vh" aria-hidden="true"></div>
-      <div class="card"><div class="line">${btn('car:' + ((i + SH.CARS.length - 1) % SH.CARS.length), '◀','alt small')}<div style="text-align:center"><b>${c.name}</b><div class="muted">${i + 1} / ${SH.CARS.length}</div></div>${btn('car:' + ((i + 1) % SH.CARS.length), '▶','alt small')}</div>
-      <div class="line"><span>Lives</span><span>${hearts(c.lives)}</span></div><div class="line"><span>Steering</span><span>${c.handling}</span></div>
-      <div class="line"><span>Coin bonus</span><span>+${Math.round(c.bonus*100)}%</span></div><div class="line"><span>Extra damage</span><span>+${c.dmg}</span></div>
-      ${using ? btn('none','Selected ✓','',true) : owned ? btn('use','Drive this car') : btn('buy', `Unlock · ${c.price}`, '', S.data.coins < c.price)}</div>
-      <div class="card"><div class="line"><span>Gun: <b>${g.name}</b><div class="muted">Level ${S.data.gun + 1} · damage ${g.dmg}</div></span>${next ? btn('gunup', `Upgrade · ${next.cost}`, 'small', S.data.coins < next.cost) : btn('none','MAX','small',true)}</div></div>
-      <div class="card">${SH.POWERS.map((p, k) => `<div class="line"><span><img class="pi" src="ui/${ICONS[k]}.webp" alt=""> ${p.name} <span class="muted">you have ${S.data.pw[k]}</span></span>${btn('pw:' + k, `Buy · ${p.price}`, 'small', S.data.coins < p.price || S.data.pw[k] >= 99)}</div>`).join('')}</div>
-      ${btn('home', img('home') + 'Back','alt')}`, false, {
+    const c = SH.CARS[i], owned = S.data.cars.includes(i), using = S.data.car === i, tab = state.tab;
+    const keep = screen.querySelector('.glist')?.scrollTop || 0, same = state.view === 'garage', row = screen.querySelector('.cars'), slide = row ? row.scrollLeft : 0;
+    const pay = price => { if (S.data.coins < price) return false; S.data.coins -= price; au.sfx('pickup'); return true; };
+    let body = '';
+    if (tab === 'cars') {
+      const st = G.stats(c);
+      const cars = SH.CARS.map((x, k) => `<button class="chipcar${k === i ? ' on' : ''}" data-a="car:${k}"><b>${x.name}</b><small>${S.data.car === k ? 'In use' : S.data.cars.includes(k) ? 'Owned' : x.price + ' coins'}</small></button>`).join('');
+      body = `<div class="muted">${SH.CARS.length} vehicles · swipe to see all</div><div class="cars">${cars}</div>
+        <div class="card"><div class="line">${btn('car:' + ((i + SH.CARS.length - 1) % SH.CARS.length), '◀','alt small')}<div style="text-align:center"><b>${c.name}</b><div class="muted">${i + 1} / ${SH.CARS.length}</div></div>${btn('car:' + ((i + 1) % SH.CARS.length), '▶','alt small')}</div>
+        <div class="line"><span>Lives</span><span>${hearts(st.lives)}</span></div><div class="line"><span>Steering</span><span>${st.handling}</span></div>
+        <div class="line"><span>Coin bonus</span><span>+${Math.round(st.bonus*100)}%</span></div><div class="line"><span>Extra damage</span><span>+${c.dmg}</span></div>
+        ${using ? btn('none','Selected ✓','',true) : owned ? btn('use','Drive this car') : btn('buy', `Unlock · ${c.price}`, '', S.data.coins < c.price)}</div>`;
+    } else if (tab === 'guns') {
+      body = SH.GUNS.map((g, k) => {
+        const have = S.data.guns.includes(k), on = S.data.gun === k, see = (state.garageGun ?? S.data.gun) === k;
+        return `<div class="card item${see ? ' on' : ''}"><div class="line"><button class="name" data-a="look:${k}"><b>${g.name}</b><span class="muted">${g.info}</span><span class="muted">Damage ${g.dmg} · ${(1 / g.rate).toFixed(1)} shots/s</span></button>${on ? btn('none','Equipped','small',true) : have ? btn('gun:' + k,'Equip','small alt') : btn('gun:' + k, `Buy · ${g.cost}`, 'small', S.data.coins < g.cost)}</div></div>`;
+      }).join('') + '<div class="muted">Tap a gun name to see it on your car.</div>';
+    } else if (tab === 'parts') {
+      body = SH.PARTS.map((p, k) => {
+        const have = S.data.parts.own.includes(p.id), on = S.data.parts.on[p.slot] === p.id;
+        return `<div class="card item${on ? ' on' : ''}"><div class="line"><span class="name"><b>${p.name}</b><span class="muted">${p.info}</span></span>${on ? btn('part:' + k,'Remove','small alt') : have ? btn('part:' + k,'Fit','small') : btn('part:' + k, `Buy · ${p.price}`, 'small', S.data.coins < p.price)}</div></div>`;
+      }).join('');
+    } else {
+      const WHAT = ['Blocks all hits for 7 seconds','Fires rockets at every enemy','Gives 1 life and fixes the car'];
+      body = `<div class="card">${SH.POWERS.map((p, k) => `<div class="line"><span class="name"><span><img class="pi" src="ui/${ICONS[k]}.webp" alt=""> <b>${p.name}</b> <span class="muted">× ${S.data.pw[k]}</span></span><span class="muted">${WHAT[k]}</span></span>${btn('pw:' + k, `Buy · ${p.price}`, 'small', S.data.coins < p.price || S.data.pw[k] >= 99)}</div>`).join('')}</div>`;
+    }
+    const tabs = `<div class="tabs">${TABS.map(([id, label]) => `<button class="tab${tab === id ? ' on' : ''}" data-a="tab_${id}">${label}</button>`).join('')}</div>`;
+    const actions = {
       car:k => { state.garageCar = k; garage(k); },
       use:() => { S.data.car = i; S.write(); garage(i); },
-      buy:() => { if (!S.data.cars.includes(i) && S.data.coins >= c.price) { S.data.coins -= c.price; S.data.cars.push(i); S.data.car = i; S.write(); au.sfx('pickup'); } garage(i); },
-      gunup:() => { if (next && S.data.coins >= next.cost) { S.data.coins -= next.cost; S.data.gun++; S.write(); au.sfx('pickup'); } garage(i); },
-      pw:k => { const p = SH.POWERS[k]; if (S.data.coins >= p.price && S.data.pw[k] < 99) { S.data.coins -= p.price; S.data.pw[k]++; S.write(); au.sfx('pickup'); } garage(i); },
+      buy:() => { if (!S.data.cars.includes(i) && pay(c.price)) { S.data.cars.push(i); S.data.car = i; S.write(); } garage(i); },
+      look:k => { state.garageGun = k; garage(i); },
+      gun:k => { state.garageGun = k; if (S.data.guns.includes(k) || pay(SH.GUNS[k].cost)) { if (!S.data.guns.includes(k)) S.data.guns.push(k); S.data.gun = k; S.write(); } garage(i); },
+      part:k => {
+        const p = SH.PARTS[k], P = S.data.parts;
+        if (P.on[p.slot] === p.id) delete P.on[p.slot];
+        else if (P.own.includes(p.id) || pay(p.price)) { if (!P.own.includes(p.id)) P.own.push(p.id); P.on[p.slot] = p.id; }
+        state.garagePart = JSON.stringify(P.on); S.write(); garage(i);
+      },
+      pw:k => { const p = SH.POWERS[k]; if (S.data.pw[k] < 99 && pay(p.price)) { S.data.pw[k]++; S.write(); } garage(i); },
       home:() => home()
-    });
-    if (same) screen.scrollTop = keep;
-    showGarageCar(i).catch(() => toast('Could not load this car. Check your connection.'));
+    };
+    for (const [id] of TABS) actions['tab_' + id] = () => { state.tab = id; if (id !== 'guns') state.garageGun = undefined; garage(i); screen.querySelector('.glist').scrollTop = 0; };
+    show('garage', `${back()}${wallet()}<h2>GARAGE</h2><div class="stagegap" aria-hidden="true"></div>${tabs}<div class="glist">${body}</div>`, false, actions);
+    if (same) screen.querySelector('.glist').scrollTop = keep;
+    const nrow = screen.querySelector('.cars');
+    if (nrow) { nrow.scrollLeft = slide; const sel = nrow.querySelector('.on'); if (sel) { const a = sel.offsetLeft - nrow.offsetLeft; if (a < nrow.scrollLeft || a + sel.offsetWidth > nrow.scrollLeft + nrow.clientWidth) nrow.scrollLeft = a - nrow.clientWidth / 2 + sel.offsetWidth / 2; } }
+    showGarageCar(i).catch(e => { console.warn(e); toast('Could not load this car. Check your connection.'); });
   }
   function missions() {
     const list = S.missions().map(m => `<div class="card"><div class="line"><span>${m.text.replace('{n}', m.n)}</span><span style="color:#ffd54a">+${m.reward}</span></div>
@@ -316,7 +345,10 @@
       if (crewMixer) crewMixer.update(dt);
       const a = window.innerWidth / window.innerHeight; gCam.aspect = a;
       const d = a < .8 ? 8.6 / Math.max(a, .42) * .74 : 9.5;
-      gCam.position.set(0, d * .38, d); gCam.lookAt(0, a > 1.2 ? d * .06 : -d * .085, 0); gCam.updateProjectionMatrix();
+      gCam.position.set(0, d * .38, d); gCam.lookAt(0, -d * .085, 0);
+      // gaari menu ke upar (ya landscape mein baayen) nazar aaye
+      if (a > 1.2) { gCam.lookAt(0, .6, 0); gCam.setViewOffset(window.innerWidth, window.innerHeight, window.innerWidth * .24, 0, window.innerWidth, window.innerHeight); } else gCam.setViewOffset(window.innerWidth, window.innerHeight, 0, window.innerHeight * .045, window.innerWidth, window.innerHeight);
+      gCam.updateProjectionMatrix();
       R.render(gScene, gCam); return;
     }
     if (state.view === 'loading') return;

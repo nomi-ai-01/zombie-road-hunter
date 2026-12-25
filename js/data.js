@@ -42,12 +42,28 @@ SH.CARS = [
   { id:'car_renegade', name:'Renegade',   price:2100, yaw:Math.PI,    lives:4, handling:14.5, bonus:.25, dmg:.15 },
   { id:'car_willys', seat:[-.35, .95, .25],   name:'War Horse',  price:2800, yaw:Math.PI/2,  lives:5, handling:13.5, bonus:.35, dmg:.3 }
 ];
+// shots: ek dafa mein kitni goliyan, splash: dhamake ka dayra, heat: har fire par garmi
 SH.GUNS = [
-  { model:'gun1', name:'Pop Blaster',  dmg:1.0, rate:.22, cost:0 },
-  { model:'gun2', name:'Twin Shot',    dmg:1.35,rate:.20, cost:200 },
-  { model:'gun3', name:'Road Blaster', dmg:1.7, rate:.185,cost:450 },
-  { model:'gun4', name:'Sky Cannon',   dmg:2.15,rate:.17, cost:800 },
-  { model:'gun5', name:'Hunter X',     dmg:2.7, rate:.155,cost:1300 }
+  { model:'gun1',       name:'Pop Blaster',     dmg:1.0, rate:.22,  cost:0,    heat:.082, ammo:'dart',    mode:'single', len:1.25, info:'Simple and steady' },
+  { model:'gun2',       name:'Twin Shot',       dmg:.85, rate:.22,  cost:200,  heat:.082, ammo:'dart',    mode:'twin',   len:1.35, info:'Two darts at once' },
+  { model:'gun_spread', name:'Spread Gun',      dmg:1.1, rate:.30,  cost:450,  heat:.11,  ammo:'plasma',  mode:'spread', len:1.25, info:'Hits three targets' },
+  { model:'gun_rapid',  name:'Rapid Gun',       dmg:.9,  rate:.09,  cost:800,  heat:.033, ammo:'dart',    mode:'single', len:1.6,  info:'Very fast fire' },
+  { model:'gun_sniper', name:'Sniper',          dmg:6,   rate:.55,  cost:1100, heat:.19,  ammo:'missile', mode:'single', len:2.1,  info:'Huge damage, slow' },
+  { model:'gun_rocket', name:'Rocket Launcher', dmg:5,   rate:.60,  cost:1700, heat:.21,  ammo:'bomb',    mode:'single', len:1.6,  info:'Explodes on a group', splash:4.5 },
+  { model:'gun5',       name:'Mega Cannon',     dmg:4,   rate:.26,  cost:2600, heat:.095, ammo:'plasma',  mode:'single', len:1.7,  info:'Heavy plasma blast', splash:2.5 }
+];
+SH.AMMO = {
+  dart:    { model:'gun_dart',    size:.75, stand:true, speed:85, color:'255,170,40' },
+  plasma:  { model:'gun_plasma',  size:.5,  speed:70, color:'90,220,255' },
+  bomb:    { model:'gun_bomb',    size:.55, speed:52, color:'255,90,30' },
+  missile: { model:'gun_missile', size:1.1, speed:95, color:'255,230,120' }
+};
+// gaari ke parts: har gaari par lagte hain
+SH.PARTS = [
+  { id:'racing',  slot:'tyre',    name:'Racing Tyres', price:350, model:'k_whl_racing', info:'Faster steering (+2)' },
+  { id:'truck',   slot:'tyre',    name:'Truck Tyres',  price:600, model:'k_whl_truck',  info:'+1 life' },
+  { id:'bumper',  slot:'bumper',  name:'Steel Bumper', price:450, model:'k_bumper',     info:'Blocks the first hit of every run' },
+  { id:'spoiler', slot:'spoiler', name:'Spoiler',      price:500, model:'k_spoiler',    info:'+15% coins' }
 ];
 SH.POWERS = [ {name:'Shield',price:60}, {name:'Rocket',price:90}, {name:'Repair',price:70} ];
 
