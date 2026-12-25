@@ -11,7 +11,7 @@
   catch (e) { $('loading').innerHTML = '<p>Your browser could not start 3D graphics (WebGL).<br>Please update the browser and try again.</p>'; return; }
   R.outputEncoding = T.sRGBEncoding; $('stage').append(R.domElement);
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(60, 1, .5, 260);
-  scene.add(new T.HemisphereLight(0xffffff, 0x8a6a50, .72));
+  const hemi = new T.HemisphereLight(0xffffff, 0x8a6a50, .72); scene.add(hemi);
   const sun = new T.DirectionalLight(0xfff0d0, .62); sun.position.set(7, 16, 9); scene.add(sun);
   Object.assign(sun.shadow.camera, { left:-12, right:12, top:14, bottom:-30, near:1, far:60 }); sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -.0015;
   W.init(scene);
@@ -66,13 +66,30 @@
   let toastT = 0;
   function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 1600); }
   SH.onMission = m => { toast(`Mission complete! +${m.reward} coins`); au.sfx('pickup'); };
-  const ICONS = ['shield','rocket','repair'];
+  const ICONS = ['shield','rocket','repair','nitro'];
   const img = (n, cls = 'ic') => `<img class="${cls}" src="ui/${n}.webp" alt="" draggable="false">`;
   const hearts = (n, lost = 0) => img('heart', 'hp').repeat(n) + img('heart', 'hp off').repeat(lost);
+  const thumb = n => `<img class="thumb" src="ui/thumb/${n}.webp" alt="" draggable="false">`;
   const tile = (a, icon, label) => `<button class="tile" data-a="${a}">${img(icon, 'ti')}<span>${label}</span></button>`;
   const coins = () => S.data.coins.toLocaleString('en-US');
   const back = () => `<button class="back" data-a="home" aria-label="Back to menu">${img('home', 'bk')}</button>`;
   const wallet = () => `<div class="wallet">${coins()} coins</div>`;
+  // ---- khatre ka alert aur screen hilna ----
+  const alertBox = $('alert'); let alertT = 0;
+  function warn(w) {
+    $('toast').classList.remove('show');
+    alertBox.querySelector('b').textContent = w.title; alertBox.querySelector('span').textContent = w.sub;
+    
+    alertBox.hidden = true; void alertBox.offsetWidth; alertBox.hidden = false;   // animation dobara shuru ho
+    clearTimeout(alertT); alertT = setTimeout(() => alertBox.hidden = true, 1500);
+  }
+  const quake = { t:0, len:.7, power:0 };
+  function shakeScreen(power) {
+    if (quake.t > 0 && quake.power * quake.t / quake.len > power) return;
+    quake.power = power; quake.len = quake.t = .25 + power * .55;
+    hud.classList.remove('quake'); if (power > .5) { void hud.offsetWidth; hud.classList.add('quake'); }
+  }
+  function calm() { $('combo').hidden = true; alertBox.hidden = true; quake.t = 0; hud.classList.remove('quake', 'danger'); }
   function show(view, html, dim, actions = {}) {
     state.view = view; state.actions = actions;
     screen.className = (dim ? 'dim ' : '') + 'v-' + view; screen.innerHTML = html; screen.scrollTop = 0;
@@ -107,7 +124,7 @@
   const menuAssets = () => [...crew(), ...G.carAssets(), ...W.assetsFor(SH.level(S.data.unlocked).area)];
   async function home() {
     if (state.busy) return;
-    G.stop(); $('bossbar').hidden = true;
+    G.stop(); calm(); $('bossbar').hidden = true;
     state.busy = true; show('loading', '', false); await loading(menuAssets(), 'Loading…'); state.busy = false;
     W.setArea(SH.level(S.data.unlocked).area); G.equip(); au.music('m_menu');
     show('home', `${wallet()}<h1><img class="logo" src="ui/logo.webp" alt="Sky Hunter Rally"></h1>
@@ -116,7 +133,9 @@
       ${btn('play', img('play') + (S.data.unlocked > 1 ? `PLAY · LEVEL ${S.data.unlocked}` : 'PLAY'), 'big')}
       <div class="tiles">${tile('levels','map','Levels')}${tile('garage','garage','Garage')}${tile('missions','missions','Missions')}${tile('endless','endless','Endless')}${tile('help','help','How to play')}${tile('settings','settings','Settings')}</div>
       <p class="muted">Best endless score: ${S.data.best.toLocaleString('en-US')}</p></div>`, false,
-      { play:() => startRun(S.data.unlocked, false), endless:() => startRun(1, true) });
+      { play:() => startRun(S.data.unlocked, false), endless:() => startRun(1, true), claim:() => { if (gift) { gift.take(); au.sfx('pickup'); toast(`+${gift.coins} coins`); gift = null; } screen.querySelector('.daily').remove(); screen.querySelector('.wallet').textContent = `${coins()} coins`; } });
+    let gift = S.daily();
+    if (gift) screen.insertAdjacentHTML('beforeend', `<div class="daily"><div class="card"><h2>DAILY REWARD</h2>${img('chest','dc')}<b class="amount">+${gift.coins}</b><div class="muted">Day ${gift.streak} of 7 · come back tomorrow for more</div>${btn('claim','Collect')}</div></div>`);
   }
   function levels() {
     const groups = SH.AREAS.map((area, k) => {
@@ -139,7 +158,7 @@
     let body = '';
     if (tab === 'cars') {
       const st = G.stats(c);
-      const cars = SH.CARS.map((x, k) => `<button class="chipcar${k === i ? ' on' : ''}" data-a="car:${k}"><b>${x.name}</b><small>${S.data.car === k ? 'In use' : S.data.cars.includes(k) ? 'Owned' : x.price + ' coins'}</small></button>`).join('');
+      const cars = SH.CARS.map((x, k) => `<button class="chipcar${k === i ? ' on' : ''}" data-a="car:${k}">${thumb(x.id)}<b>${x.name}</b><small>${S.data.car === k ? 'In use' : S.data.cars.includes(k) ? 'Owned' : x.price + ' coins'}</small></button>`).join('');
       body = `<div class="muted">${SH.CARS.length} vehicles · swipe to see all</div><div class="cars">${cars}</div>
         <div class="card"><div class="line">${btn('car:' + ((i + SH.CARS.length - 1) % SH.CARS.length), '◀','alt small')}<div style="text-align:center"><b>${c.name}</b><div class="muted">${i + 1} / ${SH.CARS.length}</div></div>${btn('car:' + ((i + 1) % SH.CARS.length), '▶','alt small')}</div>
         <div class="line"><span>Lives</span><span>${hearts(st.lives)}</span></div><div class="line"><span>Steering</span><span>${st.handling}</span></div>
@@ -148,16 +167,16 @@
     } else if (tab === 'guns') {
       body = SH.GUNS.map((g, k) => {
         const have = S.data.guns.includes(k), on = S.data.gun === k, see = (state.garageGun ?? S.data.gun) === k;
-        return `<div class="card item${see ? ' on' : ''}"><div class="line"><button class="name" data-a="look:${k}"><b>${g.name}</b><span class="muted">${g.info}</span><span class="muted">Damage ${g.dmg} · ${(1 / g.rate).toFixed(1)} shots/s</span></button>${on ? btn('none','Equipped','small',true) : have ? btn('gun:' + k,'Equip','small alt') : btn('gun:' + k, `Buy · ${g.cost}`, 'small', S.data.coins < g.cost)}</div></div>`;
-      }).join('') + '<div class="muted">Tap a gun name to see it on your car.</div>';
+        return `<div class="card item${see ? ' on' : ''}"><div class="line"><button class="pic" data-a="look:${k}" aria-label="See ${g.name}">${thumb(g.model)}</button><div class="info"><button class="name" data-a="look:${k}"><b>${g.name}</b><span class="muted">${g.info}</span><span class="muted">Damage ${g.dmg} · ${(1 / g.rate).toFixed(1)} shots/s</span></button>${on ? btn('none','Equipped','small',true) : have ? btn('gun:' + k,'Equip','small alt') : btn('gun:' + k, `Buy · ${g.cost}`, 'small', S.data.coins < g.cost)}</div></div></div>`;
+      }).join('') + '<div class="muted">Tap a gun picture to see it on your car.</div>';
     } else if (tab === 'parts') {
       body = SH.PARTS.map((p, k) => {
         const have = S.data.parts.own.includes(p.id), on = S.data.parts.on[p.slot] === p.id;
-        return `<div class="card item${on ? ' on' : ''}"><div class="line"><span class="name"><b>${p.name}</b><span class="muted">${p.info}</span></span>${on ? btn('part:' + k,'Remove','small alt') : have ? btn('part:' + k,'Fit','small') : btn('part:' + k, `Buy · ${p.price}`, 'small', S.data.coins < p.price)}</div></div>`;
+        return `<div class="card item${on ? ' on' : ''}"><div class="line"><span class="pic">${thumb(p.model)}</span><div class="info"><span class="name"><b>${p.name}</b><span class="muted">${p.info}</span></span>${on ? btn('part:' + k,'Remove','small alt') : have ? btn('part:' + k,'Fit','small') : btn('part:' + k, `Buy · ${p.price}`, 'small', S.data.coins < p.price)}</div></div></div>`;
       }).join('');
     } else {
-      const WHAT = ['Blocks all hits for 7 seconds','Fires rockets at every enemy','Gives 1 life and fixes the car'];
-      body = `<div class="card">${SH.POWERS.map((p, k) => `<div class="line"><span class="name"><span><img class="pi" src="ui/${ICONS[k]}.webp" alt=""> <b>${p.name}</b> <span class="muted">× ${S.data.pw[k]}</span></span><span class="muted">${WHAT[k]}</span></span>${btn('pw:' + k, `Buy · ${p.price}`, 'small', S.data.coins < p.price || S.data.pw[k] >= 99)}</div>`).join('')}</div>`;
+      const WHAT = ['Blocks all hits for 7 seconds','Fires rockets at every enemy','Gives 1 life and fixes the car','5 seconds of super speed: smash through everything'];
+      body = SH.POWERS.map((p, k) => `<div class="card item"><div class="line"><span class="pic">${img(ICONS[k], 'thumb')}</span><div class="info"><span class="name"><b>${p.name} × ${S.data.pw[k]}</b><span class="muted">${WHAT[k]}</span></span>${btn('pw:' + k, `Buy · ${p.price}`, 'small', S.data.coins < p.price || S.data.pw[k] >= 99)}</div></div></div>`).join('');
     }
     const tabs = `<div class="tabs">${TABS.map(([id, label]) => `<button class="tab${tab === id ? ' on' : ''}" data-a="tab_${id}">${label}</button>`).join('')}</div>`;
     const actions = {
@@ -210,6 +229,7 @@
       <p><b>Birds (CC BY 4.0, changed):</b> "Low Poly Bird (Animated)" by Charlie Tinley; "A bird" by supFOLLOWboy (wing animation added).</p>
       <p><b>Ostrich (CC BY 4.0, changed):</b> "ostrich" by ap-school (simplified, run animation added). <b>Ghost and zombies:</b> Quaternius.</p>
       <p><b>Sounds (freesound.org, CC BY 4.0, edited):</b> "Engine 3" by JustInvoke (freesound.org/s/446123); "evil trolls" by michellelindemann1 (freesound.org/s/523941). <b>CC0:</b> "Water Birds - 5" by SpaceJoe.</p>
+      <p><b>Weather sounds (freesound.org, trimmed and converted):</b> "Wind steady loop" by heyheytheree (freesound.org/s/874077, CC BY 4.0); "Loud crackling thunder" by JoniHeinonen (freesound.org/s/169158, CC BY 3.0); "Soft Rain Loop" by _lynks (freesound.org/s/595717, CC0).</p>
       <p><b>Scenery (CC BY 4.0):</b> roadblock by LiliumLetifer; rock by Mykhailo Ohorodnichuk; trees by DJMaesen, Igor_K. and Nicholas-3D; Mountaintop by Matthew Burdette; Mountain Cabin by Alex Safayan.</p>
       <p><b>Road, wrecks and street junk (CC BY 4.0):</b> Zombie Apocalypse Kit by Quaternius; Low Poly PSX Truck by Jorma Rysky; Rocks by Cyprienxld.</p>
       <p><b>Snow and maple (CC BY 4.0, simplified):</b> Snow Trees Pack by EFX; Maple Trees by Jagobo.</p>
@@ -220,18 +240,18 @@
   function help(start) {
     show('help', `<div class="mid"><h2>HOW TO PLAY</h2><div class="card" style="text-align:left">
       <p>⇆ <b>Drag</b> anywhere, or use <b>← →</b> / <b>A D</b>, to steer.</p>
-      <p>🔴 Hold <b>FIRE</b> or <b>Space</b> to shoot. Aim is automatic.</p>
+      <p>🔴 Hold <b>FIRE</b> or <b>Space</b> to shoot, or keep <b>AUTO</b> on. Aim is automatic.</p>
       <p>🌡 Watch the <b>heat bar</b>: an overheated gun stops for a moment.</p>
-      <p>⚡ <b>Shield, Rocket, Repair</b> (keys 1, 2, 3).</p>
+      <p>⚡ <b>Shield, Rocket, Repair, Nitro</b> (keys 1, 2, 3, 4).</p>
       <p>🟩 <b>Green boxes</b> give back a life.</p>
-      <p>⚠ Dodge <b>falling rocks</b> (red mark) and <b>brick walls</b>. Beat the <b>boss</b> to clear the level.</p></div>
+      <p>⚠ Dodge <b>falling rocks</b> (alert + red mark) and <b>brick walls</b>. Shoot <b>red barrels and bombs</b> to blow up enemies. Take the <b>ramp</b> over broken bridges. Beat the <b>boss</b> to clear the level.</p></div>
       ${btn('ok', start ? 'Start driving' : 'Got it')}</div>`, true,
       { ok:() => { if (start) { S.data.tut = true; S.write(); resume(); } else home(); } });
   }
 
   async function startRun(level, endless) {
     if (state.busy) return; state.busy = true;
-    au.unlock(); G.stop();
+    au.unlock(); G.stop(); calm();
     await SH.ads.show();
     show('loading', '', false);
     await loading(G.assetsFor(level, endless), endless ? 'Endless mode…' : `Level ${level}…`);
@@ -256,14 +276,19 @@
       if (G.state.result !== r) return;   // player pehle hi aage ja chuka
       const stats = `<div class="card"><div class="line"><span>Score</span><b>${r.score.toLocaleString('en-US')}</b></div><div class="line"><span>Enemies stopped</span><b>${r.kills}</b></div>
         <div class="line"><span>Coins earned</span><b style="color:#ffd54a">+${r.coins}</b></div>${r.gift ? `<div class="line"><span>Free power-up</span><b>${r.gift}</b></div>` : ''}</div>`;
+      const banner = (n, alt) => `<img class="titleart" src="ui/${n}.webp" alt="${alt}">`;
+      const stars = n => `<div class="stars">${img('star','bs').repeat(n)}${img('star','bs off').repeat(3 - n)}</div>`;
       let head, main;
-      if (r.endless) { head = `<h2>${r.record ? 'NEW BEST!' : 'GAME OVER'}</h2><p>Best: ${S.data.best.toLocaleString('en-US')}</p>`; main = btn('retry','Play endless again'); }
-      else if (!r.win) { head = '<h2>GAME OVER</h2>'; main = btn('retry','Try again'); }
-      else if (r.level >= SH.CONFIG.LEVELS) { head = `<h2>YOU WIN!</h2><div class="stars">${img('star','bs').repeat(r.stars)}${img('star','bs off').repeat(3-r.stars)}</div><p>All ${SH.CONFIG.LEVELS} levels cleared. Now chase a high score.</p>`; main = btn('endless','∞ Endless mode'); }
-      else { head = `<h2>LEVEL ${r.level} CLEAR</h2><div class="stars">${img('star','bs').repeat(r.stars)}${img('star','bs off').repeat(3-r.stars)}</div>`; main = btn('next','Next level ▶'); }
-      show(r.win ? 'complete' : 'over', `<div class="mid">${head}${stats}${main}<div class="row">${btn('garage','Garage','alt small')}${r.win ? btn('retry','Replay','alt small') : ''}${btn('home', img('home') + 'Menu','alt small')}</div></div>`, true, {
+      if (r.endless) { head = `${r.record ? '<h2>NEW BEST!</h2>' : banner('gameover','Game over')}<p>Best: ${S.data.best.toLocaleString('en-US')}</p>`; main = btn('retry', img('play') + 'Play again','big'); }
+      else if (!r.win) { head = `${banner('gameover','Game over')}<p>Level ${r.level}</p>`; main = btn('retry', img('play') + 'Try again','big'); }
+      else if (r.level >= SH.CONFIG.LEVELS) { head = `<h2>YOU WIN!</h2>${stars(r.stars)}<p>All ${SH.CONFIG.LEVELS} levels cleared. Now chase a high score.</p>`; main = btn('endless', img('play') + 'Endless mode','big'); }
+      else { head = `${banner('levelclear',`Level ${r.level} clear`)}<p>Level ${r.level}</p>${stars(r.stars)}`; main = btn('next', img('play') + 'Next level','big'); }
+      const revive = !r.win && !G.state.revived ? btn('revive', `Continue here · ${G.REVIVE} coins`, 'alt', S.data.coins < G.REVIVE) : '';
+      show(r.win ? 'complete' : 'over', `${wallet()}<div class="mid end">${head}${stats}${revive}${main}
+        <div class="tiles">${tile('garage','garage','Garage')}${r.win ? tile('retry','play','Replay') : tile('levels','map','Levels')}${tile('home','home','Menu')}</div></div>`, true, {
         retry:() => startRun(r.level, r.endless), next:() => startRun(r.level + 1, false), endless:() => startRun(1, true),
-        garage:() => { G.stop(); garage(S.data.car); }, home:() => home() });
+        revive:() => { if (G.revive()) { show('play', '', false); au.unlock(); toast('Keep going!'); } },
+        garage:() => { G.stop(); calm(); garage(S.data.car); }, levels:() => { G.stop(); calm(); levels(); }, home:() => home() });
     }, 700);
   }
 
@@ -277,6 +302,7 @@
     set('hScore', s.score.toLocaleString('en-US'));
     set('hLives', hearts(Math.max(0, s.lives), Math.max(0, s.maxLives - s.lives)), 'innerHTML');
     set('hCoins', coins());
+    hud.classList.toggle('danger', s.lives === 1 && s.running);
     powerButtons.forEach((b, i) => { const h = `<img src="ui/${ICONS[i]}.webp" alt=""><span>${SH.POWERS[i].name}</span><b>${S.data.pw[i]}</b>`; if (b.innerHTML !== h) b.innerHTML = h; b.classList.toggle('empty', !S.data.pw[i]); });
   }
   const heatBar = document.querySelector('#heat b'), heatBox = $('heat');
@@ -284,15 +310,21 @@
     if (type === 'hud') drawHud();
     else if (type === 'frame') { heatBar.style.width = (G.state.heat * 100).toFixed(0) + '%'; heatBox.classList.toggle('hot', G.state.hot); }
     else if (type === 'toast') toast(data);
+    else if (type === 'warn') warn(data);
+    else if (type === 'quake') shakeScreen(data);
+    else if (type === 'combo') { const c = $('combo'); c.hidden = !(data >= 2); if (!c.hidden) { c.innerHTML = `COMBO ×${data}${data >= 5 ? '<small>DOUBLE COINS</small>' : ''}`; c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop'); } }
     else if (type === 'music') au.music(data);
     else if (type === 'boss') { const el = $('bossbar'); el.hidden = !data; if (data) { el.querySelector('span').textContent = data.name; el.querySelector('b').style.width = Math.max(0, 100 * data.hp / data.maxHp) + '%'; } drawHud(); }
     else if (type === 'bump') state.shake = Math.max(state.shake, .12);
     else if (type === 'hurt') { const v = $('vignette'); v.classList.add('show'); setTimeout(() => v.classList.remove('show'), 120); state.shake = .3; }
-    else if (type === 'end') end(data);
+    else if (type === 'end') { calm(); $('toast').classList.remove('show'); end(data); }
   }
-  G.init(scene, events);
+  G.init(scene, events, [hemi, sun]);
 
   // ---- input ----
+  const autoBtn = $('bAuto'), showAuto = () => { autoBtn.classList.toggle('on', S.data.auto); autoBtn.querySelector('b').textContent = S.data.auto ? 'ON' : 'OFF'; };
+  autoBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); au.unlock(); au.sfx('click'); S.data.auto = !S.data.auto; S.write(); showAuto(); });
+  showAuto();
   const powerButtons = SH.POWERS.map((p, i) => {
     const b = document.createElement('button'); b.setAttribute('aria-label', p.name);
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); G.usePower(i); });
@@ -319,12 +351,25 @@
     if (e.code === 'Escape' || e.code === 'KeyP') { if (state.view === 'play') pause(); else if (state.view === 'pause') resume(); return; }
     if (state.view !== 'play') return;
     if (e.code === 'Space') setFire(true);
-    const i = ['Digit1','Digit2','Digit3'].indexOf(e.code), n = ['Numpad1','Numpad2','Numpad3'].indexOf(e.code);
+    const i = ['Digit1','Digit2','Digit3','Digit4'].indexOf(e.code), n = ['Numpad1','Numpad2','Numpad3','Numpad4'].indexOf(e.code);
     if (i >= 0 || n >= 0) G.usePower(Math.max(i, n));
   });
   window.addEventListener('keyup', e => { keys.delete(e.code); if (e.code === 'Space') setFire(false); });
   window.addEventListener('blur', () => { keys.clear(); setFire(false); if (state.view === 'play') pause(); });
   document.addEventListener('visibilitychange', () => { au.hide(document.hidden); if (document.hidden && state.view === 'play') pause(); });
+  // phone ka back button: game band hone ke bajaye pichli screen
+  function goBack() {
+    const v = state.view;
+    if (v === 'play') pause(); else if (v === 'pause') resume();
+    else if (v === 'settings' || v === 'credits' || v === 'help') screen.querySelector('[data-a="back"], [data-a="settings"], [data-a="ok"]')?.click();
+    else if (['levels','garage','missions','over','complete'].includes(v)) home();
+    else return false;
+    return true;
+  }
+  let guard = false;
+  const arm = () => { if (!guard) { guard = true; history.pushState({ shr:1 }, ''); } };
+  window.addEventListener('pointerup', arm);
+  window.addEventListener('popstate', () => { guard = false; if (goBack()) arm(); else if (state.view === 'loading') arm(); });
   SH.ads.set({ pause() { state.adPaused = true; au.mute(true); if (state.view === 'play') pause(); }, resume() { state.adPaused = false; au.mute(false); } });
 
   function keySteer(dt) {
@@ -347,7 +392,7 @@
       const d = a < .8 ? 8.6 / Math.max(a, .42) * .74 : 9.5;
       gCam.position.set(0, d * .38, d); gCam.lookAt(0, -d * .085, 0);
       // gaari menu ke upar (ya landscape mein baayen) nazar aaye
-      if (a > 1.2) { gCam.lookAt(0, .6, 0); gCam.setViewOffset(window.innerWidth, window.innerHeight, window.innerWidth * .24, 0, window.innerWidth, window.innerHeight); } else gCam.setViewOffset(window.innerWidth, window.innerHeight, 0, window.innerHeight * .045, window.innerWidth, window.innerHeight);
+      if (a > 1.2) { gCam.lookAt(0, .6, 0); gCam.setViewOffset(window.innerWidth, window.innerHeight, window.innerWidth * .24, 0, window.innerWidth, window.innerHeight); } else gCam.setViewOffset(window.innerWidth, window.innerHeight, 0, window.innerHeight * .02, window.innerWidth, window.innerHeight);
       gCam.updateProjectionMatrix();
       R.render(gScene, gCam); return;
     }
@@ -369,6 +414,10 @@
       else if (w > h) camera.setViewOffset(w, h, w * .22, 0, w, h);
       else camera.setViewOffset(w, h, 0, h * .09, w, h); }
     camera.lookAt(look);
+    if (playing && state.view === 'play' && quake.t > 0) {
+      const k = quake.power * Math.max(0, quake.t / quake.len); quake.t -= dt;
+      camera.position.x += (Math.random() - .5) * k * 1.1; camera.position.y += (Math.random() - .5) * k * .9; camera.rotateZ((Math.random() - .5) * k * .09);
+    }
     W.skyView(camera);
     R.render(scene, camera);
     // Auto graphics: agar phone slow ho to shadows/resolution kam

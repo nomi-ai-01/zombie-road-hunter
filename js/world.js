@@ -122,14 +122,14 @@ SH.world = (() => {
   function build(i) {
     if (areaCache.has(i)) return areaCache.get(i);
     const a = SH.AREAS[i], tiles = ROADS.map(roadTile), len = tiles[0].len;
-    const variants = [], bumps = [];
+    const variants = [], bumps = [], litter = [];
     for (let v = 0; v < 4; v++) {
-      const r = rng(1000 + i * 97 + v * 31), parts = [];
-      const place = (name, opts, x, z, ry, o = {}) => {
+      const r = rng(1000 + i * 97 + v * 31), parts = [], onRoad = [];
+      const place = (name, opts, x, z, ry, o = {}, into = parts) => {
         const tpl = A.template(name, opts);
         const q = new T.Quaternion().setFromEuler(new T.Euler(0, ry, o.lie ? Math.PI/2 : 0, 'YXZ'));
         const m = new T.Matrix4().compose(new T.Vector3(x, o.y || 0, z), q, new T.Vector3(1,1,1));
-        for (const p of tpl.parts) { const geo = p.geo.clone(); geo.applyMatrix4(m); parts.push({ geo, mat: o.shade ? shade(p.mat, o.shade) : tinted(p.mat, a.tint) }); }
+        for (const p of tpl.parts) { const geo = p.geo.clone(); geo.applyMatrix4(m); into.push({ geo, mat: o.shade ? shade(p.mat, o.shade) : tinted(p.mat, a.tint) }); }
       };
       const at = (k, n) => -len/2 + (k + r() * .8) * len / n;
       for (const side of [-1, 1]) {
@@ -144,13 +144,13 @@ SH.world = (() => {
       const bump = []; bumps.push(bump);
       for (let k = 0; k < 9; k++) {
         const p = FLAT[r() * FLAT.length | 0], opts = p[3] ? { length:.9 } : { height:p[1] }, x = r() * 9.6 - 4.8, z = at(k, 9);
-        place(p[0], opts, x, z, r() * 6.28, { shade:p[2], lie:p[3], y:p[3] ? .08 : 0 });
+        place(p[0], opts, x, z, r() * 6.28, { shade:p[2], lie:p[3], y:p[3] ? .08 : 0 }, onRoad);
         const size = A.template(p[0], opts).size;
         bump.push({ x, z, r: Math.max(.25, Math.min(.55, (size.x + size.z) / 4)), h: p[3] ? .14 : Math.min(.2, size.y) });
       }
-      variants.push(A.mergeParts(parts));
+      variants.push(A.mergeParts(parts)); litter.push(A.mergeParts(onRoad));
     }
-    const data = { variants, bumps, tiles, len };
+    const data = { variants, litter, bumps, tiles, len };
     areaCache.set(i, data); return data;
   }
 
@@ -170,7 +170,7 @@ SH.world = (() => {
   // tasveer ka nichla kinara horizon par rahe, screen kisi bhi shakal ki ho
   const flat = new T.Vector3();
   function skyView(camera) {
-    const t = scene.background; if (!t || t === skyTex) return;
+    const t = scene.background; if (!t || !t.isTexture || t === skyTex) return;
     camera.updateMatrixWorld();
     camera.getWorldDirection(flat); flat.y = 0; flat.normalize().multiplyScalar(500).add(camera.position);
     const base = (flat.project(camera).y + 1) / 2 - .02, h = Math.max(.3, 1 - base);
@@ -193,8 +193,11 @@ SH.world = (() => {
       const road = new T.Group(); road.rotation.y = c % 4 > 1 ? Math.PI : 0; grp.add(road);
       for (const p of data.tiles[c % data.tiles.length].parts) { const m = new T.Mesh(p.geo, p.mat); m.receiveShadow = true; road.add(m); }
       for (const p of data.variants[c % data.variants.length]) { grp.add(new T.Mesh(p.geo, p.mat)); }
+      const junk = new T.Group(); junk.visible = littered; grp.add(junk); grp.userData.junk = junk;
+      for (const p of data.litter[c % data.litter.length]) junk.add(new T.Mesh(p.geo, p.mat));
       root.add(grp); chunks.push(grp);
     }
+    if (!littered) clearSpot();
     // zameen: nature kit ka ground tile, bara kiya hua
     if (!groundMesh) {
       const t = A.template('ground', { length: 1 });
@@ -212,6 +215,25 @@ SH.world = (() => {
     });
     layout();
   }
+  // menu mein sarak saaf rahe (gaari kisi patthar par khari na ho)
+  let littered = false;
+  function lanes(on) { littered = on; for (const c of chunks) c.userData.junk.visible = on; if (!on) clearSpot(); }
+  // sarak ka woh hissa dhoondo jahan khari gaari ke neeche koi ubhra tukra na ho
+  function clearSpot() {
+    const data = areaCache.get(areaIndex); if (!data || !chunks.length) return;
+    let best = 0, low = 1e9;
+    for (let k = 0; k < 200 && low > .04; k++) {
+      offset = k * .3; layout();
+      let top = 0;
+      chunks.forEach((c, n) => {
+        const turned = n % 4 > 1 ? -1 : 1, map = data.tiles[n % data.tiles.length].map;
+        for (let z = -2.7; z <= 2.7; z += .3) { const lz = z - c.position.z; if (lz < -chunkLen / 2 || lz >= chunkLen / 2) continue;
+          for (let x = -1.8; x <= 2.5; x += .3) top = Math.max(top, sample(map, x * turned, lz * turned)); }
+      });
+      if (top < low) { low = top; best = offset; }
+    }
+    offset = best; layout();
+  }
   function layout() {
     const total = CHUNKS * chunkLen;
     chunks.forEach((c, i) => { c.position.z = ((i * chunkLen + offset) % total) - total + chunkLen * 2; });
@@ -220,5 +242,5 @@ SH.world = (() => {
     offset += dz; layout();
     BEND.value.set(.0042 * Math.sin(offset * .016) + .001 * Math.sin(offset * .041), .0007 * Math.sin(offset * .023 + 2) - .0003);
   }
-  return { init, assetsFor, setArea, update, skyView, roadHeight, bend: BEND.value, get area() { return areaIndex; }, get offset() { return offset; } };
+  return { init, lanes, showFar(v) { if (far) far.visible = v; }, assetsFor, setArea, update, skyView, roadHeight, bend: BEND.value, get area() { return areaIndex; }, get offset() { return offset; } };
 })();

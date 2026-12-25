@@ -1,6 +1,6 @@
 'use strict';
 SH.save = (() => {
-  const fresh = () => ({ coins:0, car:0, cars:[0], gun:0, guns:null, parts:null, pw:[2,2,2], unlocked:1, stars:{}, best:0,
+  const fresh = () => ({ coins:0, car:0, cars:[0], gun:0, guns:null, parts:null, pw:[2,2,2,2], auto:true, daily:null, unlocked:1, stars:{}, best:0,
     tut:false, music:true, sfx:true, vib:true, quality:'auto', mis:null });
   let d = fresh();
   const int = (v, lo, hi, def) => Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.floor(v))) : def;
@@ -23,14 +23,23 @@ SH.save = (() => {
     for (const x of SH.PARTS) if (p.on && p.on[x.slot] === x.id && d.parts.own.includes(x.id)) d.parts.on[x.slot] = x.id;
   };
   tidy();
-  d.pw = [0,1,2].map(i => int(d.pw && d.pw[i], 0, 99, 2));
+  d.auto = d.auto !== false;
+  d.pw = [0,1,2,3].map(i => int(d.pw && d.pw[i], 0, 99, 2));
   d.unlocked = int(d.unlocked, 1, SH.CONFIG.LEVELS, 1);
   d.stars = d.stars && typeof d.stars === 'object' ? d.stars : {};
   d.best = int(d.best, 0, 1e9, 0);
   const api = {
     get data() { return d; },
     write() { try { localStorage.setItem(SH.CONFIG.SAVE_KEY, JSON.stringify(d)); } catch (e) {} },
-    reset() { const keep = { music:d.music, sfx:d.sfx, vib:d.vib, quality:d.quality }; d = Object.assign(fresh(), keep); tidy(); api.write(); },
+    reset() { const keep = { daily:d.daily, auto:d.auto, music:d.music, sfx:d.sfx, vib:d.vib, quality:d.quality }; d = Object.assign(fresh(), keep); tidy(); api.write(); },
+    // rozana inaam: har din aik dafa, lagatar din par zyada
+    daily() {
+      const day = t => `${t.getFullYear()}-${t.getMonth()+1}-${t.getDate()}`, now = new Date(), y = new Date(now.getTime() - 864e5);
+      const last = d.daily && d.daily.day;
+      if (last === day(now)) return null;
+      const streak = last === day(y) ? Math.min(7, (d.daily.streak || 0) + 1) : 1;
+      return { streak, coins:75 + streak * 25, take() { d.daily = { day:day(now), streak }; d.coins += 75 + streak * 25; api.write(); } };
+    },
     // daily missions: tareekh ke hisab se 3
     missions() {
       const t = new Date(), day = `${t.getFullYear()}-${t.getMonth()+1}-${t.getDate()}`;

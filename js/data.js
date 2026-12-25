@@ -65,7 +65,7 @@ SH.PARTS = [
   { id:'bumper',  slot:'bumper',  name:'Steel Bumper', price:450, model:'k_bumper',     info:'Blocks the first hit of every run' },
   { id:'spoiler', slot:'spoiler', name:'Spoiler',      price:500, model:'k_spoiler',    info:'+15% coins' }
 ];
-SH.POWERS = [ {name:'Shield',price:60}, {name:'Rocket',price:90}, {name:'Repair',price:70} ];
+SH.POWERS = [ {name:'Shield',price:60}, {name:'Rocket',price:90}, {name:'Repair',price:70}, {name:'Nitro',price:80} ];
 
 SH.MISSIONS = [
   { id:'fly',   text:'Shoot down {n} flyers',            n:25, reward:80 },
