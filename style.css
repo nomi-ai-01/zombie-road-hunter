@@ -212,22 +212,12 @@ img{-webkit-user-drag:none}
 .chipcar{width:128px;min-width:128px}
 .chipcar .thumb{height:72px;object-fit:contain}
 /* khatre ka alert: poori screen laal, beech mein bara paighaam */
-#alert{position:absolute;inset:0;pointer-events:none;z-index:4;animation:alertflash .36s steps(1,end) 4}
-#alert[hidden]{display:none}
-#alert{box-shadow:inset 0 0 0 6px #ff2a1f,inset 0 0 90px 30px #ff1500aa;background:#ff1e0014}
-#alert .box{position:absolute;left:50%;top:27%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;background:#7a0d08ee;border:4px solid #ffd54a;border-radius:16px;padding:10px 16px;white-space:nowrap;animation:alertpop .25s ease-out;text-align:center}
-#alert .box img{width:64px;height:48px;object-fit:contain}
-#alert .box img[hidden]{display:none}
-#alert b{display:block;font-size:clamp(20px,6.4vw,30px);font-weight:900;color:#ffd54a;text-shadow:0 3px 0 #000a}
-#alert span{display:block;font-size:16px;font-weight:900}
-@keyframes alertflash{50%{box-shadow:inset 0 0 0 2px #ff2a1f88,inset 0 0 40px 8px #ff150044;background:transparent}}
-@keyframes alertpop{from{transform:translateX(-50%) scale(1.7);opacity:0}}
 #hud.quake{animation:quake .7s linear}
 @keyframes quake{10%{translate:-12px 7px}20%{translate:11px -8px}30%{translate:-10px -5px}40%{translate:9px 7px}50%{translate:-8px 4px}60%{translate:6px -5px}70%{translate:-5px 3px}80%{translate:3px -2px}90%{translate:-2px 1px}}
 /* aakhri life */
 #hud.danger::after{content:"";position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 70px 12px #ff000077;animation:beat .9s ease-in-out infinite}
 @keyframes beat{50%{opacity:.25}}
-@media (orientation:landscape) and (max-height:520px){.card .pic{width:86px;min-height:66px}.pic img.thumb{max-height:58px}.chipcar .thumb{height:48px}#alert .box{top:20%}}
+@media (orientation:landscape) and (max-height:520px){.card .pic{width:86px;min-height:66px}.pic img.thumb{max-height:58px}.chipcar .thumb{height:48px}}
 
 /* game over / level clear */
 #screen .mid.end{gap:10px}
@@ -267,10 +257,37 @@ img{-webkit-user-drag:none}
 .mid.end .titleart{display:block;width:min(92%,330px);height:auto;margin:0 auto;animation:alertpopb .35s ease-out}
 @keyframes alertpopb{from{transform:scale(1.5);opacity:0}}
 .daily .dc{width:150px;height:150px}
-#alert .box img{width:52px;height:52px}
 @media (orientation:landscape) and (max-height:520px){
   .mid.end .titleart{width:auto;height:86px}
   .mid.end>p{display:none}
   .daily .dc{width:84px;height:84px}
 }
 @media (orientation:landscape) and (max-height:420px){.mid.end .titleart{height:62px}.mid.end>.stars{width:auto}#screen .mid.end{padding-top:4px;gap:0 12px}.mid.end .tiles .tile{min-height:46px}.mid.end>.card{padding-top:6px;padding-bottom:6px;gap:2px}}
+
+/* khatre ka alert: poori screen ke dono kinaray laal, paighaam side se aata hai, beech saaf */
+#alert{position:absolute;inset:0;pointer-events:none;z-index:4}
+#alert[hidden]{display:none}
+#alert::before,#alert::after{content:"";position:absolute;top:0;bottom:0;width:24%;animation:sideflash .34s steps(1,end) 4}
+#alert::before{left:0;background:linear-gradient(90deg,#ff1200ee,#ff120066 35%,transparent);border-left:7px solid #ff2a1f}
+#alert::after{right:0;background:linear-gradient(270deg,#ff1200ee,#ff120066 35%,transparent);border-right:7px solid #ff2a1f}
+#alert.left::after,#alert.right::before{width:11%;filter:opacity(.7)}
+#alert.left::before,#alert.right::after{width:30%}
+@keyframes sideflash{50%{opacity:.25}}
+#alert .box{position:absolute;top:calc(220px + env(safe-area-inset-top));left:0;display:flex;align-items:center;gap:8px;background:#7a0d08ee;border:3px solid #ffd54a;border-left:0;border-radius:0 14px 14px 0;padding:6px 14px 6px 10px;white-space:nowrap;animation:fromleft .22s ease-out}
+#alert.right .box{left:auto;right:0;border:3px solid #ffd54a;border-right:0;border-radius:14px 0 0 14px;padding:6px 10px 6px 14px;animation-name:fromright}
+#alert .box img{width:40px;height:40px;object-fit:contain}
+#alert b{display:block;font-size:clamp(16px,4.6vw,21px);font-weight:900;color:#ffd54a;text-shadow:0 2px 0 #000a}
+#alert span{display:block;font-size:13px;font-weight:900}
+@keyframes fromleft{from{transform:translateX(-100%)}}
+@keyframes fromright{from{transform:translateX(100%)}}
+#combo{left:auto;right:12px;text-align:right;top:calc(158px + env(safe-area-inset-top));font-size:21px}
+@media (orientation:landscape) and (max-height:520px){#alert .box{top:104px}#combo{top:104px}}
+
+/* level ka naqsha: asli zameen ki tasveer par bal khata rasta */
+.area .levels{display:flex;flex-direction:column;align-items:center;gap:14px;padding:16px 0;width:100%;border-radius:16px;background:linear-gradient(#0b142499,#0b142466),url(ui/levelmap.webp) center/360px repeat}
+.area .levels button{position:relative;width:76px;height:70px;aspect-ratio:auto;flex:none;transform:translateX(var(--x))}
+.area .levels button:not(:first-child)::before{content:"";position:absolute;left:50%;bottom:100%;width:0;height:22px;margin-bottom:-2px;border-left:5px dotted #ffe7a8}
+.area .levels button.now{animation:nowpulse 1s ease-in-out infinite alternate}
+.area .levels button.water small{color:#8fe4ff}
+.area .levels button.boss small{color:#ffb14a}
+@keyframes nowpulse{from{filter:brightness(1)}to{filter:brightness(1.5) drop-shadow(0 0 8px #ffd54a)}}
