@@ -80,6 +80,7 @@
     $('toast').classList.remove('show');
     alertBox.querySelector('b').textContent = w.title; alertBox.querySelector('span').textContent = w.sub;
     
+    alertBox.className = /RIGHT/.test(w.sub) ? 'right' : /MIDDLE/.test(w.sub) ? 'mid' : 'left';
     alertBox.hidden = true; void alertBox.offsetWidth; alertBox.hidden = false;   // animation dobara shuru ho
     clearTimeout(alertT); alertT = setTimeout(() => alertBox.hidden = true, 1500);
   }
@@ -142,11 +143,12 @@
       let cells = '';
       for (let i = k * 10 + 1; i <= Math.min(SH.CONFIG.LEVELS, k * 10 + 10); i++) {
         const open = i <= S.data.unlocked, st = S.data.stars[i] || 0;
-        cells += `<button data-a="go:${i}"${open ? '' : ' disabled'} aria-label="Level ${i}${open ? '' : ' locked'}">${open ? i : img('lock', 'lk')}<small>${img('star', 'st').repeat(st)}</small></button>`;
+        cells += `<button style="--x:${[0, 62, 96, 62, 0, -62, -96, -62][(i - 1) % 8]}px" class="${i === S.data.unlocked ? 'now' : ''}${i % 10 === 6 ? ' water' : ''}${i % 5 === 0 ? ' boss' : ''}" data-a="go:${i}"${open ? '' : ' disabled'} aria-label="Level ${i}${open ? '' : ' locked'}">${open ? i : img('lock', 'lk')}<small>${st ? img('star', 'st').repeat(st) : i % 10 === 6 ? 'RIVER' : i % 5 === 0 ? 'BOSS' : ''}</small></button>`;
       }
       return `<div class="area"><div class="banner" style="background-image:url(ui/card_${area.id}.webp)"><b>${area.name}</b><span>Levels ${k * 10 + 1}–${k * 10 + 10}</span></div><div class="levels">${cells}</div></div>`;
     }).join('');
     show('levels', `${back()}${wallet()}<h2>LEVELS</h2>${groups}${btn('home', img('home') + 'Back','alt')}`, true, { go:i => startRun(i, false) });
+    screen.querySelector('.levels .now')?.scrollIntoView({ block:'center' });
   }
   const TABS = [['cars','Cars'],['guns','Guns'],['parts','Parts'],['power','Power-ups']];
   function garage(sel) {
@@ -229,6 +231,7 @@
       <p><b>Birds (CC BY 4.0, changed):</b> "Low Poly Bird (Animated)" by Charlie Tinley; "A bird" by supFOLLOWboy (wing animation added).</p>
       <p><b>Ostrich (CC BY 4.0, changed):</b> "ostrich" by ap-school (simplified, run animation added). <b>Ghost and zombies:</b> Quaternius.</p>
       <p><b>Sounds (freesound.org, CC BY 4.0, edited):</b> "Engine 3" by JustInvoke (freesound.org/s/446123); "evil trolls" by michellelindemann1 (freesound.org/s/523941). <b>CC0:</b> "Water Birds - 5" by SpaceJoe.</p>
+      <p><b>City, trees, map, helicopter, boat and ship:</b> New models (CC BY 4.0, compressed and simplified): "Apocalyptic City" by ruslans3d (sky dome removed); "Abandoned City Desert Scene" by Kimbell Whatley (one tower); "Ancient Archaeology site on Khabur River" by Nate Loper (map picture); "Tree" and "oak trees" by DJMaesen; "Trees Low Poly" by Igor_K.; "Low Poly Helicopter" by lkopp; "Speed Boat 05" by agt14032013; "Low Poly Frigate Ship with Helicopter" by Duane’s Mind.</p>
       <p><b>Weather sounds (freesound.org, trimmed and converted):</b> "Wind steady loop" by heyheytheree (freesound.org/s/874077, CC BY 4.0); "Loud crackling thunder" by JoniHeinonen (freesound.org/s/169158, CC BY 3.0); "Soft Rain Loop" by _lynks (freesound.org/s/595717, CC0).</p>
       <p><b>Scenery (CC BY 4.0):</b> roadblock by LiliumLetifer; rock by Mykhailo Ohorodnichuk; trees by DJMaesen, Igor_K. and Nicholas-3D; Mountaintop by Matthew Burdette; Mountain Cabin by Alex Safayan.</p>
       <p><b>Road, wrecks and street junk (CC BY 4.0):</b> Zombie Apocalypse Kit by Quaternius; Low Poly PSX Truck by Jorma Rysky; Rocks by Cyprienxld.</p>

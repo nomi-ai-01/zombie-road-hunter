@@ -44,9 +44,9 @@ SH.game = (() => {
   function setShadows(v) { shadow = v; }
 
   // ---- car aur gun ----
-  function equip(ci = S.data.car, gi = S.data.gun) {
-    const c = SH.CARS[ci];
-    car.body.clear(); const built = buildCar(ci, gi, shadow); car.body.add(built.group); car.wheels = built.wheels; car.tpl = built.tpl;
+  function equip(ci = S.data.car, gi = S.data.gun, ride = null) {
+    const c = ride || SH.CARS[ci];
+    car.body.clear(); const built = buildCar(ride || ci, gi, shadow); car.body.add(built.group); car.wheels = built.wheels; car.tpl = built.tpl;
     // nuqsaan dikhane ke liye is gaari ke apne material
     const own = new Map(); car.paint = [];
     built.group.traverse(o => { if (!o.isMesh) return; let m = own.get(o.material); if (!m) { m = o.material.clone(); own.set(o.material, m); car.paint.push([m, o.material.color.clone()]); } o.material = m; });
@@ -56,7 +56,7 @@ SH.game = (() => {
     for (const w of car.wheels) w.userData.y0 = w.position.y;
     car.points = car.wheels.length === 4 ? car.wheels.map(w => [w.position.x, w.position.z]) : [[-.8,-1.2],[.8,-1.2],[-.8,1.2],[.8,1.2]];
     car.ground = car.points.map(() => 0);
-    car.gun = built.gun; car.muzzle = built.muzzle;
+    car.gun = built.gun; car.muzzle = built.muzzle; car.gunZ = built.gunZ; car.blob.visible = !c.boat;
     flash.position.copy(car.muzzle);
     seatDriver(c);
     car.carIndex = ci; car.gunIndex = gi;
@@ -65,29 +65,29 @@ SH.game = (() => {
   const fitted = slot => SH.PARTS.find(p => p.id === S.data.parts.on[slot]);
   // gaari + lage hue parts + gun. Khel aur garage dono yahi istemal karte hain
   function buildCar(ci, gi, cast = false) {
-    const c = SH.CARS[ci], G = SH.GUNS[gi], group = new T.Group();
-    const tpl = A.template(c.id, { length:3.7, yaw:c.yaw, std:true, wheels:true });
+    const c = typeof ci === 'object' ? ci : SH.CARS[ci], G = SH.GUNS[gi], group = new T.Group();
+    const tpl = A.template(c.id, { length:c.len || 3.7, yaw:c.yaw, std:true, wheels:!c.boat });
     const body = A.instance(tpl, { shadow:cast }); group.add(body);
     let wheels = body.userData.wheels;
-    const tyre = fitted('tyre');
+    const tyre = !c.boat && fitted('tyre');
     if (tyre && wheels.length) wheels.forEach((w, i) => {
       const r = tpl.wheels[i].radius; w.clear();
       const t = A.instance(A.template(tyre.model, { height:r * 2.04 }), { shadow:cast }); t.position.y = -r * 1.02;
       if (w.position.x < 0) t.rotation.y = Math.PI;
       w.add(t);
     });
-    const front = fitted('bumper');
+    const front = !c.boat && fitted('bumper');
     if (front) { const b = A.instance(A.template(front.model, { length:tpl.size.x * .82 }), { shadow:cast }); b.position.set(0, .36, -tpl.size.z / 2 + .08); group.add(b); }
-    const wing = fitted('spoiler');
+    const wing = !c.boat && fitted('spoiler');
     if (wing) { const b = A.instance(A.template(wing.model, { length:tpl.size.x * .68 }), { shadow:cast }); const z = tpl.size.z * .36;
       body.updateMatrixWorld(true);   // piche ki chhat ki oonchai naap kar spoiler wahin rakho
       const hits = [-.5, 0, .5].map(x => new T.Raycaster(new T.Vector3(x, 9, z), new T.Vector3(0, -1, 0)).intersectObject(body, true)[0]).filter(Boolean);
       b.position.set(0, (hits.length ? Math.max(...hits.map(h => h.point.y)) : tpl.size.y * .6) - .05, z); group.add(b); }
     const gun = A.instance(A.template(G.model, { length:G.len }), { shadow:cast });
     // gun ka dasta chhat ke andar, taake hawa mein na lage
-    const h = tpl.size.y - gun.userData.size.y * .22 - .06; gun.position.set(0, h, .1); group.add(gun);
-    const muzzle = new T.Vector3(0, h + gun.userData.size.y * .7, .1 - gun.userData.size.z / 2);
-    return { group, wheels, gun, muzzle, tpl };
+    const h = c.gunAt ? c.gunAt[0] : tpl.size.y - gun.userData.size.y * .22 - .06, gz = c.gunAt ? c.gunAt[1] : .1; gun.position.set(0, h, gz); group.add(gun);
+    const muzzle = new T.Vector3(0, h + gun.userData.size.y * .7, gz - gun.userData.size.z / 2);
+    return { group, wheels, gun, muzzle, tpl, gunZ:gz };
   }
   // is gaari/gun/parts ke liye kaun si files chahiye
   const carAssets = (ci = S.data.car, gi = S.data.gun) => [SH.CARS[ci].id, SH.GUNS[gi].model, ...Object.values(S.data.parts.on).map(id => SH.PARTS.find(p => p.id === id).model)];
@@ -162,7 +162,7 @@ SH.game = (() => {
   function factory(type) {
     if (type.startsWith('boss:')) {
       const b = SH.boss(+type.slice(5)); 
-      if (['ghost','brute','troll'].includes(b.kind)) return A.animated(b.model, b.h, shadow);
+      if (['ghost','brute','troll','heli'].includes(b.kind)) return A.animated(b.model, b.h, shadow);
       return rigged(b.model, b.kind === 'bird' ? b.h * 1.65 : b.h);
     }
     if (RIG[type]) return rigged(type, RIG[type][1]);
@@ -183,6 +183,9 @@ SH.game = (() => {
     if (type === 'boulder') { const g = new T.Group(), m = A.instance(A.template('rock', { height:3 }), { shadow }); m.position.y = -1.5;
       m.traverse(x => { if (x.isMesh) x.material = snowMat; }); const spin = new T.Group(); spin.add(m); spin.position.y = 1.5; g.add(spin); return g; }
     if (type === 'bridge') return bridge();
+    if (type.startsWith('traf:')) return liveCar(type.slice(5));
+    if (type === 'heap') { const g = new T.Group(); [['y_chunks',.5,-.5,0],['y_chunks',.36,.55,.3],['y_planks',.2,.1,-.45]].forEach(([n,h,x,z], i) => { const m = A.instance(A.template(n, { height:h })); m.traverse(o => { if (o.isMesh) o.material = n === 'y_planks' ? wood : edge; }); m.position.set(x, 0, z); m.rotation.y = i * 2.1; g.add(m); }); return g; }
+    if (type.startsWith('crash:')) return crashCar(type.slice(6));
     if (type === 'gun_smoke') {
       const g = new T.Group(), m = A.instance(A.template('gun_smoke', { height:.6 })); g.add(m);
       const mat = m.children[0].material.clone(); mat.transparent = true; mat.depthWrite = false; mat.color.set(0x55565c);
@@ -212,10 +215,81 @@ SH.game = (() => {
     g.userData = { ramp, stubs }; return g;
   }
 
+  const WRECKS = ['x_wreck','x_truck','x_armored','car_soviet','car_stylized','car_adventure'], burnt = new Map();
+  const burn = m => { let b = burnt.get(m); if (!b) { b = m.clone(); b.color.multiplyScalar(.6); burnt.set(m, b); } return b; };
+  function crashCar(name) {
+    const info = name === 'v_boat' ? SH.BOAT : SH.CARS.find(c => c.id === name);
+    const m = A.instance(A.template(name, info ? { length:3.6, yaw:info.yaw, std:true, wheels:!info.boat } : { length:3.6 }), { shadow:false });
+    if (name !== 'x_wreck') m.traverse(x => { if (x.isMesh) x.material = Array.isArray(x.material) ? x.material.map(burn) : burn(x.material); });
+    const g = new T.Group(), tilt = new T.Group(); tilt.add(m); g.add(tilt);
+    const box = new T.Box3().setFromObject(g); g.userData.half = [(box.max.x - box.min.x) / 2, (box.max.z - box.min.z) / 2];
+    // ukhre hue purze aur engine se uthta dhuan
+    if (name !== 'v_boat') [['debris_tire', .7, -1.35, .9], ['debris_plate', .7, 1.3, -1.1], ['debris_bolt', .45, .9, 1.7]].forEach(([n, len, x, z]) => {
+      const d = A.instance(A.template(n, { length:len })); d.position.set(x, .02, z); d.rotation.y = x + z; g.add(d);
+    });
+    g.userData.puffs = [0, 1, 2].map(() => { const q = make('gun_smoke'); g.add(q); return q; });
+    return g;
+  }
+  // chalti gaari (sahi salamat), usi taraf ja rahi hai magar aahista
+  function liveCar(name) {
+    const info = name === 'v_boat' ? SH.BOAT : SH.CARS.find(c => c.id === name);
+    const m = A.instance(A.template(name, { length:info.len || 3.6, yaw:info.yaw, std:true, wheels:!info.boat }), { shadow:false });
+    const g = new T.Group(), tilt = new T.Group(); tilt.add(m); g.add(tilt);
+    const box = new T.Box3().setFromObject(g); g.userData.half = [(box.max.x - box.min.x) / 2, (box.max.z - box.min.z) / 2];
+    g.userData.wheels = m.userData.wheels; return g;
+  }
+  const TRAFFIC = ['car_stylized','car_adventure','car_renegade','car_soviet','car_offroad'];
+  // jis lane mein chalti gaari aage ho, wahan khari cheez na aaye (warna aar paar guzregi)
+  const busy = x => hazards.some(h => h.own && !h.hit && Math.abs(h.x - x) < 2);
+  const openLane = () => { const l = [-2.9, 0, 2.9].filter(x => !busy(x)); return l.length ? l[Math.random() * l.length | 0] : null; };
+  function spawnTraffic() {
+    if (!freeLane(-78)) return false;
+    const name = st.river ? 'v_boat' : TRAFFIC.filter((n, i) => SH.CARS[S.data.car].id !== n)[Math.random() * 4 | 0];
+    const h = addHazard('car', 'traf:' + name, { x:((Math.random() * 3 | 0) - 1) * 2.9, z:-78, vx:0, hitT:0, own:st.cfg.speed * .45 });
+    const [w, l] = h.obj.userData.half; h.hw = Math.min(1.25, w) - .1; h.hl = l - .15; h.obj.children[0].rotation.set(0,0,0);
+    return true;
+  }
+  // peeche se tez raftar hamla: pehle khabardar, phir gaari nikalti hai
+  function spawnRaider() {
+    if (hazards.some(h => h.behind)) return false;
+    const x = clamp(car.x, -LIMIT, LIMIT), name = st.river ? 'v_boat' : 'car_soviet';
+    const h = addHazard('car', 'traf:' + name, { x, z:30, vx:0, vz:-14, hitT:0, behind:true, passed:true });
+    const [w, l] = h.obj.userData.half; h.hw = Math.min(1.25, w) - .1; h.hl = l - .15; h.obj.children[0].rotation.set(0,0,0);
+    events('warn', { title:'ATTACK FROM BEHIND!', sub:side(x) }); SH.audio.sfx('alarm'); vibrate(90);
+    return true;
+  }
+  function spawnHeap() {
+    if (!freeLane(-70)) return false;
+    const x = openLane(); if (x === null) return false;
+    addHazard('heap', 'heap', { x:x + rnd(-.5,.5), z:-70, hw:1, hl:.6 });
+    return true;
+  }
+  function spawnCar() {
+    if (!freeLane(-78)) return false;
+    const at = openLane(); if (at === null) return false;
+    const lane = at / 2.9, name = st.river ? 'v_boat' : WRECKS[Math.random() * WRECKS.length | 0];
+    const h = addHazard('car', 'crash:' + name, { x:lane * 2.9, z:-78, vx:0, hitT:0 });
+    const [w, l] = h.obj.userData.half, u = h.obj.children[0];
+    h.hw = Math.min(1.25, w) - .1; h.hl = l - .15;
+    h.obj.rotation.set(0, rnd(-.3,.3) + (Math.random() < .5 ? Math.PI : 0), 0); u.rotation.set(0, 0, rnd(-.07,.07));
+    return true;
+  }
+  // takkar: jeep ruk jati hai, tooti gaari hilti hui side par khisak jati hai
+  function crash(h) {
+    const through = st.shield > 0 || st.nitro > 0;
+    h.hit = true; h.passed = true; h.side = h.x >= car.x ? 1 : -1;
+    h.vx = h.side * (through ? 16 : 7); h.vf = through ? 14 : 7; h.spin = h.side * (through ? 6 : 2.6);
+    if (!through) {
+      st.slow = 1.5; ride.vy -= 1.5; ride.vp += 2.2; ride.vr += h.side * 1.2; hurt();
+    }
+    SH.audio.sfx('crash'); SH.audio.sfx('boom'); sparks((h.x + car.x) / 2, 1, -1.6, 16, 9); events('quake', through ? .5 : 1); vibrate(160);
+  }
+
   function assetsFor(level, endless) {
     const list = ['lifebox','wall','roadblock','x_wreck','x_couch','rock','ghost','ostrich','zombie','zombie_green','debris_nut','debris_bolt','debris_plate','debris_tire',
-      'k_door','k_bumper','gun_smoke','gun_missile','a_Barrel','gun_bomb','r_river','r_bridge','r_path','a_Traffic_Cone', SH.AMMO[SH.GUNS[S.data.gun].ammo].model, ...carAssets()];
-    if (endless) { list.push('brute'); if (SH.CONFIG.TRIPO_MODELS) list.push('troll'); SH.AREAS.forEach(a => list.push(...a.birds)); SH.AREAS.forEach((a, i) => list.push(...W.assetsFor(i))); }
+      'k_door','k_bumper','gun_smoke','gun_missile','a_Barrel','gun_bomb','r_river','r_bridge','r_path','a_Traffic_Cone', ...WRECKS, 'car_renegade', 'car_offroad', 'y_chunks', 'y_planks', 'v_boat', SH.AMMO[SH.GUNS[S.data.gun].ammo].model, ...carAssets()];
+    if (!endless && SH.level(level).river) list.push('ship');
+    if (endless) { list.push('brute', 'heli'); if (SH.CONFIG.TRIPO_MODELS) list.push('troll'); SH.AREAS.forEach(a => list.push(...a.birds)); SH.AREAS.forEach((a, i) => list.push(...W.assetsFor(i))); }
     else { const c = SH.level(level), b = SH.boss(level); list.push(b.model, ...SH.AREAS[c.area].birds, ...W.assetsFor(c.area)); }
     if (SH.CONFIG.TRIPO_MODELS) list.push('police');
     return list;
@@ -223,12 +297,13 @@ SH.game = (() => {
 
   function clearAll() {
     for (const l of [enemies, hazards, bullets, pickups, debris, dying, puffs]) { for (const e of l) { release(e.obj); if (e.marker) fxGroup.remove(e.marker); } l.length = 0; }
-    fxGroup.clear(); st.nitro = 0; st.air = 0; for (const j of jets) j.visible = false; st.combo = 0; st.comboT = 0;
+    fxGroup.clear(); st.slow = 0; st.nitro = 0; st.air = 0; for (const j of jets) j.visible = false; st.combo = 0; st.comboT = 0;
   }
 
   function endlessCfg() {
     const d = Math.min(45, 4 + st.time / 11), n = Math.floor(d);
-    const c = SH.level(n); c.area = W.area < 0 ? 0 : W.area; c.ghosts = c.ostriches = true; c.zombies = true;
+    const c = SH.level(n); c.area = W.area < 0 ? 0 : W.area; c.ghosts = c.ostriches = true; c.zombies = true; c.river = false;
+    if (!c.wallEvery) c.wallEvery = 7; if (!c.groundEvery) c.groundEvery = 4;
     c.speed = Math.min(31, c.speed);
     // endless waqt ke saath mushkil hota rehta hai
     const k = Math.max(.45, 1 - st.time / 700);
@@ -243,14 +318,16 @@ SH.game = (() => {
     W.setArea(endless ? 0 : SH.level(level).area);
     st.cfg = endless ? endlessCfg() : SH.level(level);
     const c = SH.CARS[S.data.car];
-    equip();
+    st.river = !!st.cfg.river; W.setRiver(st.river);
+    equip(S.data.car, S.data.gun, st.river ? SH.BOAT : null);
     Object.assign(st, { running:true, over:false, result:null, score:0, lives:stats(c).lives, maxLives:stats(c).lives, kills:0, coinsRun:0, heat:0, hot:false,
       cool:0, shield:0, armor:S.data.parts.on.bumper ? 1 : 0, smokeT:0, invul:1.5, firing:false, hitsTaken:0, boss:null, bossDone:false, endT:0, nextBossKills:30, areaTimer:75,
       timers:{ fly:1.2, ground:4, rock:4.5, wall:7, box:14 } });
     park();
     events('hud'); events('music', SH.AREAS[st.cfg.area].music);
     st.revived = false; st.weatherT = 30; st.weatherK = 0;
-    st.timers.bridge = 22; st.timers.barrel = 6; st.timers.slide = 9;
+    st.timers.bridge = 22; st.timers.barrel = 6; st.timers.slide = 9; st.timers.car = 3.5; st.timers.traf = 9; st.timers.heap = 7; st.timers.raid = 14;
+    if (st.river) events('toast', 'RIVER RUN!');
     weather(endless ? 'clear' : SH.weatherFor(level));
   }
   function weather(mode) {
@@ -259,7 +336,7 @@ SH.game = (() => {
   function stop() {
     // beech mein chhorne par bhi coins aur best score save hon
     if (st.cfg) { if (st.endless && !st.over && st.score > S.data.best) S.data.best = st.score; S.write(); }
-    st.running = false; st.firing = false; clearAll(); st.boss = null; shieldMesh.visible = false; flash.visible = false; car.body.visible = true; park(); SH.sky.reset(); events('boss', null); events('combo', 0); }
+    st.running = false; st.firing = false; clearAll(); st.boss = null; shieldMesh.visible = false; flash.visible = false; car.body.visible = true; park(); SH.sky.reset(); events('boss', null); events('combo', 0); if (st.river) { st.river = false; W.setRiver(false); if (carAssets().every(n => A.gltfs[n])) { equip(); park(); } } }
 
   // gaari ko sidha aur sarak ke beech mein khara karo (menu ke liye)
   function park() {
@@ -307,18 +384,25 @@ SH.game = (() => {
     const h = addHazard('rock', 'rock', { x: x ?? (Math.random() < .5 ? clamp(car.x + rnd(-1,1), -LIMIT, LIMIT) : rnd(-LIMIT, LIMIT)), y:16, hw:.75, hl:.7, spin:rnd(2,5) });
     h.marker = new T.Mesh(markerGeo, markerMat); h.marker.scale.set(3,1,3); h.marker.position.set(h.x,.06,h.z); fxGroup.add(h.marker);
     h.sky = true;
-    events('warn', { title:'FALLING ROCK!', sub:side(h.x), icon:'rock' }); SH.audio.sfx('alarm'); vibrate(50);
+    // level 3 ke baad kabhi do patthar aik saath (aik rasta hamesha khula)
+    const two = x === undefined && st.cfg.n >= 3 && Math.random() < .45;
+    if (two) {
+      const x2 = h.x > 0 ? h.x - 3.4 : h.x + 3.4;
+      const g = addHazard('rock', 'rock', { x:clamp(x2, -LIMIT, LIMIT), y:16, z:-83, hw:.75, hl:.7, spin:rnd(2,5), sky:true });
+      g.marker = new T.Mesh(markerGeo, markerMat); g.marker.scale.set(3,1,3); g.marker.position.set(g.x,.06,g.z); fxGroup.add(g.marker);
+    }
+    events('warn', { title: two ? 'FALLING ROCKS!' : 'FALLING ROCK!', sub:side(h.x), icon:'rock' }); SH.audio.sfx('alarm'); vibrate(50);
     return true;
   }
   function spawnWall() {
     if (!freeLane(-75)) return false;
     // deewar, tooti gaari, sofa, roadblock: [model, aadhi chorai, aadhi lambai]
     const list = [['wall',1.45,.55]];
-    if (st.cfg.n >= 3) list.push(['x_wreck',1.5,.95], ['x_couch',1.3,.55]);
+    if (st.cfg.n >= 3) list.push(['x_couch',1.3,.55]);
     if (st.cfg.n >= 12) list.push(['roadblock',1.65,.55]);
     const [type, hw, hl] = list[Math.random() * list.length | 0];
-    const lane = (Math.random() * 3 | 0) - 1;
-    addHazard('wall', type, { x: lane * 2.9, hw, hl });
+    const x = openLane(); if (x === null) return false;
+    addHazard('wall', type, { x, hw, hl });
     return true;
   }
 
@@ -362,6 +446,7 @@ SH.game = (() => {
     if (b.kind === 'brute' || b.kind === 'troll') e.obj.userData.play(/Walk|Run/);
     if (b.kind === 'bird') { e.obj.userData.play(/Fly/); SH.audio.sfx('bird'); }
     if (b.kind === 'ostrich') e.obj.userData.play(/^Run$/);
+    if (b.kind === 'heli') e.rotors = ['Main_Rotor','Tail_Rotor'].map(n => e.obj.getObjectByName(n));
     if (big(e)) SH.audio.sfx('troll_roar');
     st.boss = e; events('boss', e); events('warn', { title:'BOSS COMING!', sub:b.name }); events('quake', .6); SH.audio.sfx('alarm'); vibrate(150); events('music', 'm_boss');
   }
@@ -453,7 +538,7 @@ SH.game = (() => {
       S.progress('endless', st.score, true);
     } else if (win) {
       res.coins += addCoins(30 + st.level * 3);
-      res.stars = st.hitsTaken === 0 ? 3 : st.hitsTaken === 1 ? 2 : 1;
+      res.stars = st.hitsTaken <= 1 ? 3 : st.hitsTaken <= 3 ? 2 : 1;
       S.data.stars[st.level] = Math.max(S.data.stars[st.level] || 0, res.stars);
       S.data.unlocked = Math.max(S.data.unlocked, Math.min(SH.CONFIG.LEVELS, st.level + 1));
       const k = Math.random() * 3 | 0; S.data.pw[k] = Math.min(99, S.data.pw[k] + 1); res.gift = SH.POWERS[k].name;
@@ -533,7 +618,10 @@ SH.game = (() => {
       if ((st.areaTimer -= dt) < 0 && !st.boss) { st.areaTimer = 75; const next = (W.area + 1) % 3; W.setArea(next); events('toast', SH.AREAS[next].name); events('music', SH.AREAS[next].music); }
       st.cfg = endlessCfg();
     }
-    const c = st.cfg, speed = c.speed * (st.nitro > 0 ? 2.1 : 1);
+    if (st.slow > 0) st.slow -= dt;
+    // takkar ke baad gaari rukti hai aur dheere dheere raftar pakarti hai
+    const pace = st.slow > 0 ? clamp(1 - st.slow / 1.1, .04, 1) : 1;
+    const c = st.cfg, speed = c.speed * (st.nitro > 0 ? 2.1 : 1) * pace;
     W.update(speed * dt); SH.sky.update(dt, speed);
     if (st.endless && (st.weatherT -= dt) < 0) { st.weatherT = 28; weather(['storm','night','clear'][st.weatherK++ % 3]); }
     if (st.nitro > 0) st.nitro -= dt;
@@ -572,7 +660,7 @@ SH.game = (() => {
     if (st.hot && st.heat < .3) st.hot = false;
     if (firing && !st.hot && st.cool <= 0) shoot();
     flash.visible = firing && !st.hot && st.cool > SH.GUNS[car.gunIndex].rate - .05;
-    if (flash.visible) { flash.scale.setScalar(rnd(1,1.5)); car.gun.position.z = .2; } else car.gun.position.z += (.1 - car.gun.position.z) * Math.min(1, dt*20);
+    if (flash.visible) { flash.scale.setScalar(rnd(1,1.5)); car.gun.position.z = car.gunZ + .1; } else car.gun.position.z += (car.gunZ - car.gun.position.z) * Math.min(1, dt*20);
 
     // boss / goal
     if (!st.boss && !st.bossDone) {
@@ -585,13 +673,17 @@ SH.game = (() => {
       if ((t.fly -= dt) <= 0) { t.fly = c.flyEvery * rnd(.8,1.25); spawnFlyer(); }
       if (c.groundEvery && (t.ground -= dt) <= 0) { t.ground = c.groundEvery * rnd(.8,1.3); spawnGround(); }
       if ((t.rock -= dt) <= 0) t.rock = spawnRock() ? c.rockEvery * rnd(.8,1.3) : .5;
+      if ((t.car -= dt) <= 0) t.car = pace < 1 || spawnCar() ? c.carEvery * rnd(.8,1.3) : .7;
       if (c.wallEvery && (t.wall -= dt) <= 0) t.wall = spawnWall() ? c.wallEvery * rnd(.8,1.3) : .7;
     }
     if (!st.boss && !st.bossDone) {
       if ((t.barrel -= dt) <= 0 && c.n >= 2) t.barrel = spawnBarrel() ? rnd(7, 11) : 1;
-      if (c.area === 2 && (t.slide -= dt) <= 0) t.slide = spawnSlide() ? rnd(10, 15) : 1;
-      if (c.n >= 5 && (t.bridge -= dt) <= 0) t.bridge = spawnBridge() ? rnd(24, 34) : 1;
-      if (hazards.some(h => h.kind === 'bridge' && h.z < 3)) for (const k of ['ground','wall','rock','barrel','slide']) t[k] = Math.max(t[k], .8);
+      if (c.area === 2 && !st.river && (t.slide -= dt) <= 0) t.slide = spawnSlide() ? rnd(10, 15) : 1;
+      if (c.n >= 3 && (t.traf -= dt) <= 0) t.traf = pace < 1 || !spawnTraffic() ? 1 : rnd(7, 10);
+      if (c.n >= 2 && !st.river && (t.heap -= dt) <= 0) t.heap = spawnHeap() ? rnd(8, 12) : 1;
+      if (c.n >= 7 && (t.raid -= dt) <= 0) t.raid = spawnRaider() ? rnd(15, 22) : 2;
+      if (c.n >= 5 && !st.river && (t.bridge -= dt) <= 0) t.bridge = spawnBridge() ? rnd(24, 34) : 1;
+      if (hazards.some(h => h.kind === 'bridge' && h.z < 3)) for (const k of ['ground','wall','rock','barrel','slide','car','traf','heap','raid']) t[k] = Math.max(t[k], .8);
     }
     if (!st.bossDone && (t.box -= dt) <= 0) {
       t.box = st.lives < st.maxLives ? 13 : 24;
@@ -642,7 +734,7 @@ SH.game = (() => {
 
     // hazards
     for (const hz of [...hazards]) {
-      hz.z += (hz.vz ?? speed) * dt * (hz.kind !== 'bridge' && hz.vz && st.nitro > 0 ? 1.6 : 1);
+      hz.z += (hz.own && !hz.hit ? speed - hz.own : hz.vz ?? speed) * dt * (hz.kind !== 'bridge' && hz.vz && st.nitro > 0 ? 1.6 : 1);
       if (hz.kind === 'bridge') {
         hz.obj.position.set(0, 0, hz.z);
         const ramp = hz.z + 2.6;
@@ -663,6 +755,31 @@ SH.game = (() => {
         if (hz.y > .15) { hz.vy = (hz.vy || 0) - 30 * dt; if (hz.z > (hz.fallAt ?? -50)) hz.y = Math.max(.15, hz.y + hz.vy * dt); else hz.vy = 0; if (hz.y <= .15) land(hz); }
         else hz.obj.children[0].rotation.x += dt * (hz.spin || 2);
         if (hz.marker) { hz.marker.position.z = hz.z; hz.marker.scale.x = hz.marker.scale.z = 2.6 + Math.sin(st.time*10)*.4; }
+      }
+      if (hz.kind === 'heap') {
+        hz.obj.position.set(hz.x, 0, hz.z);
+        if (!hz.used && !st.air && Math.abs(hz.z) < CAR_HL + hz.hl - .2 && Math.abs(hz.x - car.x) < CAR_HW + hz.hw - .3) {
+          hz.used = true; ride.vy += 2.4; ride.vp -= 1.6; if (!st.nitro || st.nitro <= 0) st.slow = Math.max(st.slow || 0, .55);
+          sparks(car.x, .4, -1.2, 8, 5); SH.audio.sfx('bump'); events('quake', .45); vibrate(60);
+        }
+        if (hz.z > 3) hz.passed = true;
+        if (hz.z > 9) removeHazard(hz);
+        continue;
+      }
+      if (hz.kind === 'car') {
+        if (hz.own || hz.behind) for (const w of hz.obj.userData.wheels) w.rotation.x -= (hz.behind ? speed + 14 : hz.own) * dt / .55;
+        if (hz.hit) {
+          hz.hitT += dt; const k = Math.exp(-hz.hitT * 2.2);
+          hz.x += hz.vx * k * dt; hz.z -= hz.vf * k * dt; hz.obj.rotation.y += hz.spin * k * dt;
+          hz.obj.children[0].rotation.z = Math.sin(hz.hitT * 28) * .16 * k;
+          if (hz.hitT < .6 && Math.random() < .5) sparks(hz.x, .4, hz.z, 1, 4);
+        }
+        hz.obj.position.set(hz.x, 0, hz.z);
+        (hz.obj.userData.puffs || []).forEach((q, j) => { const a = (performance.now() / 1300 + j / 3) % 1; q.position.set(Math.sin(a * 4 + j) * .25, 1.1 + a * 2.1, -.4); q.scale.setScalar(.8 + a * 1.8); q.userData.mat.opacity = .75 * (1 - a); });
+        if (!hz.hit && !st.air && Math.abs(hz.z) < CAR_HL + hz.hl - .2 && Math.abs(hz.x - car.x) < CAR_HW + hz.hw - .2) { crash(hz); if (st.over) return; }
+        if (hz.z > 3) hz.passed = true;
+        if (hz.behind ? hz.z < -80 : hz.z > 9 || hz.z < -110) removeHazard(hz);
+        continue;
       }
       hz.obj.position.set(hz.x, hz.y, hz.z);
       if (Math.abs(hz.z) < CAR_HL + hz.hl - .2 && Math.abs(hz.x - car.x) < CAR_HW + hz.hw - .2 && hz.y < 2) {
@@ -732,12 +849,18 @@ SH.game = (() => {
     } else if (e.mode === 'back') {
       e.z -= 22 * dt; e.y += (baseY - e.y) * Math.min(1, dt*3); if (e.z <= baseZ) { e.z = baseZ; e.mode = 'fight'; }
     }
+    if (e.rotors) { spin(e.rotors[0], UP, dt * 22); spin(e.rotors[1], SIDE, dt * 30); e.obj.rotation.z = -e.x * .04; e.obj.rotation.x = e.mode === 'charge' ? .3 : .08; }
     if (e.kind === 'bird') { e.obj.rotation.z = Math.sin(e.t*2)*.1; e.obj.rotation.x = e.mode === 'charge' ? .5 : .1; }
     if (e.kind === 'ostrich') e.obj.userData.mixer.timeScale = e.mode === 'charge' ? 1.3 : e.mode === 'warn' ? 1 : .8;
     if (e.dead && e.strike) fxGroup.remove(e.strike);
   }
+  const UP = new T.Vector3(0,1,0), SIDE = new T.Vector3(1,0,0), turnQ = new T.Quaternion(), parentQ = new T.Quaternion(), axisV = new T.Vector3();
+  function spin(o, axis, a) {
+    if (!o) return; o.parent.getWorldQuaternion(parentQ).invert(); axisV.copy(axis).applyQuaternion(parentQ).normalize();
+    o.quaternion.premultiply(turnQ.setFromAxisAngle(axisV, a));
+  }
   function throwRock(x, e) {
-    const h = addHazard('rock', 'rock', { x, z:e.z + 2, y:5, hw:.75, hl:.7, spin:6, fallAt:-99, vz: 17 + st.cfg.n * .2 });
+    const h = addHazard('rock', e.kind === 'heli' ? 'bomb' : 'rock', { x, z:e.z + 2, y:5, hw:.75, hl:.7, spin:6, fallAt:-99, vz: 17 + st.cfg.n * .2 });
     h.marker = new T.Mesh(markerGeo, markerMat); h.marker.scale.set(3,1,3); h.marker.position.set(x,.06,h.z); fxGroup.add(h.marker);
   }
 

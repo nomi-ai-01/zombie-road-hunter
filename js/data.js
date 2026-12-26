@@ -15,13 +15,13 @@ SH.AREAS = [
   { id:'desert', name:'Desert', sky:['#3f7fd0','#a9d3f2','#f4c58a'], fog:0xf0c089, ground:0xd9a866, music:'m_desert',
     birds:['bird_goose','bird_gull'],
     near:[['n_cactus_tall',3.2,6],['n_cactus_short',1.6,5],['n_rock_largeA',1.2,3],['n_stone_tallC',2.6,2],['x_rocks',1.2,2],['s_tent',2,1],['n_campfire_stones',.6,1],['a_Town_Sign',6,1],['a_Pipes',.9,1],['x_trafficlight',6,1],['a_Wheels_Stack',1.3,1]],
-    far:[['deadtrees',7,5],['n_rock_tallA',7,3],['n_rock_tallC',9,3],['n_cliff_block_rock',6,2],['a_Water_Tower',11,1],['a_Container_Red',2.8,1],['n_tree_palm',6,2],['n_tree_palmDetailedTall',7,2]],
+    far:[['deadtrees',7,3],['t_dead',7,3],['c_tower',13,2],['n_rock_tallA',7,3],['n_rock_tallC',9,3],['n_cliff_block_rock',6,2],['a_Water_Tower',11,1],['a_Container_Red',2.8,1],['n_tree_palm',6,2],['n_tree_palmDetailedTall',7,2]],
     tint:{ leaf:0x4f9444, stone:0xb98250 },
     backdrop:[['n_rock_tallC',-42,30,-108],['n_rock_tallA',-20,17,-116],['mountain',34,30,-118],['n_rock_tallC',55,22,-98],['n_rock_tallC',-60,20,-82],['n_rock_tallA',62,26,-70]] },
   { id:'jungle', name:'Jungle', sky:['#1f6f8f','#7fc4c0','#cfe8b8'], fog:0xb7d9ae, ground:0x3f7f38, music:'m_jungle',
     birds:['bird_goose','bird_gull'],
     near:[['n_plant_bushLarge',1.5,5],['n_plant_bushDetailed',1.3,5],['n_grass_large',.9,6],['n_flower_redA',.8,3],['n_mushroom_red',.8,2],['n_log_large',1,2],['n_rock_largeB',1.4,2],['s_fence',1.1,1],['n_log_stack',1.2,1]],
-    far:[['n_tree_palmDetailedTall',8,4],['n_tree_palmDetailedShort',5.5,3],['n_tree_tall',8,3],['n_tree_oak',7,2],['n_tree_default',6,2],['jungletrees',8,4],['maple1',8,3],['maple2',7,3],['pines',8,2]],
+    far:[['n_tree_palmDetailedTall',8,4],['n_tree_palmDetailedShort',5.5,3],['n_tree_tall',8,3],['n_tree_oak',7,2],['n_tree_default',6,2],['jungletrees',8,4],['t_birch',8,4],['t_green',7,2],['t_oak',8,3],['maple1',8,3],['maple2',7,3],['pines',8,2]],
     tint:{ leaf:0x2f9a4a, stone:null },
     backdrop:[['mountain',-40,32,-116],['mountain',36,38,-120],['mountain',-66,26,-78],['mountain',66,24,-80],['mountain',2,18,-132]] },
   { id:'snow', name:'Snow', sky:['#4a6b9c','#a8c0dc','#e8eef6'], fog:0xdbe6f2, ground:0xeef3fa, music:'m_snow',
@@ -42,6 +42,8 @@ SH.CARS = [
   { id:'car_renegade', name:'Renegade',   price:2100, yaw:Math.PI,    lives:4, handling:14.5, bonus:.25, dmg:.15 },
   { id:'car_willys', seat:[-.35, .95, .25],   name:'War Horse',  price:2800, yaw:Math.PI/2,  lives:5, handling:13.5, bonus:.35, dmg:.3 }
 ];
+// darya wale level ki sawari (garage ki gaari ki jagah)
+SH.BOAT = { id:'v_boat', boat:true, len:4.6, yaw:-Math.PI/2, seat:[0, .62, .25], gunAt:[.55, -1.25] };
 // shots: ek dafa mein kitni goliyan, splash: dhamake ka dayra, heat: har fire par garmi
 SH.GUNS = [
   { model:'gun1',       name:'Pop Blaster',     dmg:1.0, rate:.22,  cost:0,    heat:.082, ammo:'dart',    mode:'single', len:1.25, info:'Simple and steady' },
@@ -79,14 +81,17 @@ SH.MISSIONS = [
 
 SH.level = function (n) {
   const area = Math.floor((n - 1) / 10) % 3;
+  // har 6th level darya par kashti se
+  const river = n % 10 === 6;
   return {
-    n, area,
-    goal: 12 + Math.floor(n * 1.1),
+    n, area, river,
+    goal: 30 + n * 2,
     speed: 16 + n * .34,
-    flyEvery: Math.max(.8, 1.75 - n * .032),
-    groundEvery: n < 2 ? 0 : Math.max(2.6, 6.2 - n * .12),
-    rockEvery: Math.max(2.2, 5.2 - n * .1),
-    wallEvery: n < 3 ? 0 : Math.max(4, 9 - n * .16),
+    flyEvery: Math.max(.8, 1.75 - n * .032) * (river ? .75 : 1),
+    groundEvery: n < 2 || river ? 0 : Math.max(2.6, 6.2 - n * .12),
+    rockEvery: Math.max(1.7, 3.4 - n * .07),
+    carEvery: Math.max(4.5, 8.5 - n * .2),
+    wallEvery: n < 3 || river ? 0 : Math.max(4, 9 - n * .16),
     ghosts: n >= 3, ostriches: n >= 2, zombies: n >= 4,
     enemyHp: 1 + Math.floor((n - 1) / 8) * .6
   };
@@ -101,6 +106,7 @@ SH.boss = function (n) {
   return [
     { kind:'bird',   model:SH.AREAS[area].birds[0], name:'Giant War Bird', h:4.6, hp, ground:false },
     { kind:'ghost',  model:'ghost',   name:'Phantom King', h:4.4, hp, ground:false },
-    { kind:'ostrich',model:'ostrich', name:'Mad Ostrich',  h:6,   hp, ground:true }
-  ][(n - 1) % 3];
+    { kind:'ostrich',model:'ostrich', name:'Mad Ostrich',  h:6,   hp, ground:true },
+    { kind:'heli',   model:'heli',    name:'Bomber Chopper', h:3.2, hp, ground:false }
+  ][(n - 1) % 4];
 };

@@ -50,7 +50,7 @@ SH.world = (() => {
   const BIG = [['x_wreck',4.4],['x_armored',5],['x_truck',6],['x_couch',2.8]];
   function assetsFor(i) {
     const a = SH.AREAS[i];
-    return ['ground', ...ROADS, ...FLAT.map(p => p[0]), ...EDGE.map(p => p[0]), ...BIG.map(p => p[0]), ...a.backdrop.map(p => p[0]), ...a.near.map(p => p[0]), ...a.far.map(p => p[0])];
+    return ['ground', ...ROADS, ...FLAT.map(p => p[0]), ...EDGE.map(p => p[0]), ...BIG.map(p => p[0]), ...a.backdrop.map(p => p[0]), ...a.near.map(p => p[0]), ...a.far.map(p => p[0]), ...(i === 0 ? ['c_city'] : [])];
   }
   function rng(seed) { return () => (seed = (seed * 16807) % 2147483647) / 2147483647; }
   function pick(list, r) {
@@ -108,6 +108,7 @@ SH.world = (() => {
   }
   // duniya ke nuqte (x, z) par sarak ki oonchai
   function roadHeight(x, z) {
+    if (river) return .05 * Math.sin(z * 1.6 + offset * 1.1) + .025 * Math.sin(x * 2 + offset * .6);
     const data = areaCache.get(areaIndex); if (!data) return 0;
     for (let c = 0; c < chunks.length; c++) {
       const lz = z - chunks[c].position.z; if (lz < -chunkLen / 2 || lz >= chunkLen / 2) continue;
@@ -122,9 +123,9 @@ SH.world = (() => {
   function build(i) {
     if (areaCache.has(i)) return areaCache.get(i);
     const a = SH.AREAS[i], tiles = ROADS.map(roadTile), len = tiles[0].len;
-    const variants = [], bumps = [], litter = [];
+    const variants = [], bumps = [], litter = [], edges = [];
     for (let v = 0; v < 4; v++) {
-      const r = rng(1000 + i * 97 + v * 31), parts = [], onRoad = [];
+      const r = rng(1000 + i * 97 + v * 31), parts = [], onRoad = [], onEdge = [];
       const place = (name, opts, x, z, ry, o = {}, into = parts) => {
         const tpl = A.template(name, opts);
         const q = new T.Quaternion().setFromEuler(new T.Euler(0, ry, o.lie ? Math.PI/2 : 0, 'YXZ'));
@@ -136,10 +137,12 @@ SH.world = (() => {
         for (let k = 0; k < 5; k++) { const p = pick(a.near, r); place(p[0], { height:p[1] * (.85 + r() * .3) }, side * (roadW/2 + 1.1 + r() * 3.2), at(k, 5), p[0] === 's_fence' ? Math.PI/2 : r() * 6.28); }
         for (let k = 0; k < 5; k++) { const p = pick(a.far, r); place(p[0], { height:p[1] * (.8 + r() * .4) }, side * (roadW/2 + 6 + r() * 12), at(k, 5), r() * 6.28); }
         // kinaray ka malba
-        for (let k = 0; k < 5; k++) { const p = EDGE[r() * EDGE.length | 0]; place(p[0], { height:p[1] * (.8 + r() * .4) }, side * (5.6 + r() * 1.5), at(k, 5), r() * 6.28, { shade:p[2] }); }
+        for (let k = 0; k < 5; k++) { const p = EDGE[r() * EDGE.length | 0]; place(p[0], { height:p[1] * (.8 + r() * .4) }, side * (5.6 + r() * 1.5), at(k, 5), r() * 6.28, { shade:p[2] }, onEdge); }
       }
       // ek tooti gaari ya sofa
-      const big = BIG[v]; place(big[0], { length:big[1] }, (v % 2 ? 1 : -1) * (7.3 + r() * .5), r() * 4 - 2, r() * 6.28);
+      // registan mein har doosre hisse par ujra shehar, baqi par tooti gaari
+      if (i === 0 && v % 2) place('c_city', { length:34 }, (v === 1 ? 1 : -1) * 27, 0, v === 1 ? -Math.PI/2 : Math.PI/2);
+      else { const big = BIG[v]; place(big[0], { length:big[1] }, (v % 2 ? 1 : -1) * (7.3 + r() * .5), r() * 4 - 2, r() * 6.28, {}, onEdge); }
       // lanes mein chapta malba (gaari is ke upar chadh kar uchhalti hai)
       const bump = []; bumps.push(bump);
       for (let k = 0; k < 9; k++) {
@@ -148,9 +151,9 @@ SH.world = (() => {
         const size = A.template(p[0], opts).size;
         bump.push({ x, z, r: Math.max(.25, Math.min(.55, (size.x + size.z) / 4)), h: p[3] ? .14 : Math.min(.2, size.y) });
       }
-      variants.push(A.mergeParts(parts)); litter.push(A.mergeParts(onRoad));
+      variants.push(A.mergeParts(parts)); litter.push(A.mergeParts(onRoad)); edges.push(A.mergeParts(onEdge));
     }
-    const data = { variants, litter, bumps, tiles, len };
+    const data = { variants, litter, bumps, tiles, len, edges };
     areaCache.set(i, data); return data;
   }
 
@@ -195,8 +198,11 @@ SH.world = (() => {
       for (const p of data.variants[c % data.variants.length]) { grp.add(new T.Mesh(p.geo, p.mat)); }
       const junk = new T.Group(); junk.visible = littered; grp.add(junk); grp.userData.junk = junk;
       for (const p of data.litter[c % data.litter.length]) junk.add(new T.Mesh(p.geo, p.mat));
+      const edge = new T.Group(); grp.add(edge); for (const p of data.edges[c % data.edges.length]) edge.add(new T.Mesh(p.geo, p.mat));
+      grp.userData.road = road; grp.userData.edge = edge;
       root.add(grp); chunks.push(grp);
     }
+    applyRiver();
     if (!littered) clearSpot();
     // zameen: nature kit ka ground tile, bara kiya hua
     if (!groundMesh) {
@@ -215,9 +221,35 @@ SH.world = (() => {
     });
     layout();
   }
+  // ---- darya: sarak ki jagah pani (r_river ke tukre), kinaron par patthar, door jangi jahaz ----
+  let river = false, fleet = null;
+  let waterMat = null, bankMat = null;
+  function wet() {
+    const g = new T.Group(), put = (name, opts, mat, x, y, z, ry, sx = 1) => {
+      const m = A.instance(A.template(name, opts)); if (mat) m.traverse(o => { if (o.isMesh) o.material = mat; });
+      m.position.set(x, y, z); m.rotation.y = ry; m.scale.x = sx; g.add(m); };
+    const n = 3, step = chunkLen / n;
+    for (let k = 0; k < n; k++) for (let x = -5.4; x <= 5.5; x += 3.6) put('r_river', { length:step }, waterMat, x, .02, -chunkLen / 2 + step * (k + .5), (k + x > 0 ? Math.PI : 0), 3.7 / step);
+    for (const s of [-1, 1]) for (let k = 0; k < 8; k++) put('rock', { height:.7 + (k * 37 % 5) * .12 }, bankMat, s * (7.4 + (k % 3) * .3), -.12, -chunkLen / 2 + k * chunkLen / 8, k * 2.3 + s);
+    return g;
+  }
+  function applyRiver() {
+    if (river && !waterMat) { waterMat = new T.MeshLambertMaterial({ color:0x14557c, emissive:0x02121f }); bankMat = new T.MeshLambertMaterial({ color:0x6d5a48 }); }
+    for (const c of chunks) {
+      const u = c.userData; u.road.visible = !river; u.edge.visible = !river; u.junk.visible = littered && !river;
+      if (river && !u.water) { u.water = wet(); c.add(u.water); }
+      if (u.water) u.water.visible = river;
+    }
+    if (fleet) { scene.remove(fleet); fleet = null; }
+    if (river) {
+      fleet = A.instance(A.template('ship', { length:34 })); fleet.position.set(-24, 0, -78); fleet.rotation.y = .5;
+      fleet.traverse(o => { if (o.isMesh) o.frustumCulled = false; }); scene.add(fleet);
+    }
+  }
+  function setRiver(on) { river = on; if (chunks.length) applyRiver(); }
   // menu mein sarak saaf rahe (gaari kisi patthar par khari na ho)
   let littered = false;
-  function lanes(on) { littered = on; for (const c of chunks) c.userData.junk.visible = on; if (!on) clearSpot(); }
+  function lanes(on) { littered = on; for (const c of chunks) c.userData.junk.visible = on && !river; if (!on) clearSpot(); }
   // sarak ka woh hissa dhoondo jahan khari gaari ke neeche koi ubhra tukra na ho
   function clearSpot() {
     const data = areaCache.get(areaIndex); if (!data || !chunks.length) return;
@@ -242,5 +274,5 @@ SH.world = (() => {
     offset += dz; layout();
     BEND.value.set(.0042 * Math.sin(offset * .016) + .001 * Math.sin(offset * .041), .0007 * Math.sin(offset * .023 + 2) - .0003);
   }
-  return { init, lanes, showFar(v) { if (far) far.visible = v; }, assetsFor, setArea, update, skyView, roadHeight, bend: BEND.value, get area() { return areaIndex; }, get offset() { return offset; } };
+  return { init, lanes, setRiver, get river() { return river; }, showFar(v) { if (far) far.visible = v; }, assetsFor, setArea, update, skyView, roadHeight, bend: BEND.value, get area() { return areaIndex; }, get offset() { return offset; } };
 })();
