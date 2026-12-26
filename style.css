@@ -39,7 +39,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #powers button{position:relative;width:58px;height:58px;display:flex;align-items:center;justify-content:center;border-radius:50%;background:#101a33dd;border:2px solid #6fe3ff;font-size:13px;touch-action:none}
 #powers button b{color:#ffd54a}
 #powers button.empty{opacity:.45;border-color:#fff4}
-#toast{position:fixed;left:50%;top:21%;transform:translate(-50%,0);background:#101a33e6;border-radius:12px;padding:8px 18px;z-index:6;opacity:0;transition:opacity .2s;pointer-events:none;text-align:center;max-width:90vw}
+#toast{position:fixed;left:50%;top:26%;transform:translate(-50%,0);background:#101a33e6;border-radius:12px;padding:8px 18px;z-index:6;opacity:0;transition:opacity .2s;pointer-events:none;text-align:center;max-width:90vw}
 #toast.show{opacity:1}
 #vignette{position:fixed;inset:0;pointer-events:none;z-index:1;box-shadow:inset 0 0 90px 40px #e0202080;opacity:0;transition:opacity .35s}
 #vignette.show{opacity:1;transition:none}
@@ -170,7 +170,7 @@ img{-webkit-user-drag:none}
 
 /* garage */
 .stagegap{height:28vh;min-height:150px}
-.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;width:100%;max-width:420px}
+.tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;width:100%;max-width:420px}
 .tab{min-width:0;padding:9px 2px;border-radius:12px;border:2px solid #c9772a;background:#3a2420f2;font-size:13px;font-weight:900}
 .tab.on{background:linear-gradient(#ffd54a,#f29c1f);color:#2a1b05}
 .cars{display:flex;gap:8px;width:100%;max-width:420px;overflow-x:auto;padding:2px 1px 6px;touch-action:pan-x pan-y;scrollbar-width:none}
@@ -211,11 +211,8 @@ img{-webkit-user-drag:none}
 .card .info .name{flex:none}
 .chipcar{width:128px;min-width:128px}
 .chipcar .thumb{height:72px;object-fit:contain}
-/* khatre ka alert: poori screen laal, beech mein bara paighaam */
-#hud.quake{animation:quake .7s linear}
-@keyframes quake{10%{translate:-12px 7px}20%{translate:11px -8px}30%{translate:-10px -5px}40%{translate:9px 7px}50%{translate:-8px 4px}60%{translate:6px -5px}70%{translate:-5px 3px}80%{translate:3px -2px}90%{translate:-2px 1px}}
 /* aakhri life */
-#hud.danger::after{content:"";position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 70px 12px #ff000077;animation:beat .9s ease-in-out infinite}
+#hud.danger::after{content:"";position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 44px 4px #ff000066;animation:beat .9s ease-in-out infinite}
 @keyframes beat{50%{opacity:.25}}
 @media (orientation:landscape) and (max-height:520px){.card .pic{width:86px;min-height:66px}.pic img.thumb{max-height:58px}.chipcar .thumb{height:48px}}
 
@@ -264,24 +261,18 @@ img{-webkit-user-drag:none}
 }
 @media (orientation:landscape) and (max-height:420px){.mid.end .titleart{height:62px}.mid.end>.stars{width:auto}#screen .mid.end{padding-top:4px;gap:0 12px}.mid.end .tiles .tile{min-height:46px}.mid.end>.card{padding-top:6px;padding-bottom:6px;gap:2px}}
 
-/* khatre ka alert: poori screen ke dono kinaray laal, paighaam side se aata hai, beech saaf */
-#alert{position:absolute;inset:0;pointer-events:none;z-index:4}
-#alert[hidden]{display:none}
-#alert::before,#alert::after{content:"";position:absolute;top:0;bottom:0;width:24%;animation:sideflash .34s steps(1,end) 4}
-#alert::before{left:0;background:linear-gradient(90deg,#ff1200ee,#ff120066 35%,transparent);border-left:7px solid #ff2a1f}
-#alert::after{right:0;background:linear-gradient(270deg,#ff1200ee,#ff120066 35%,transparent);border-right:7px solid #ff2a1f}
-#alert.left::after,#alert.right::before{width:11%;filter:opacity(.7)}
-#alert.left::before,#alert.right::after{width:30%}
-@keyframes sideflash{50%{opacity:.25}}
-#alert .box{position:absolute;top:calc(220px + env(safe-area-inset-top));left:0;display:flex;align-items:center;gap:8px;background:#7a0d08ee;border:3px solid #ffd54a;border-left:0;border-radius:0 14px 14px 0;padding:6px 14px 6px 10px;white-space:nowrap;animation:fromleft .22s ease-out}
-#alert.right .box{left:auto;right:0;border:3px solid #ffd54a;border-right:0;border-radius:14px 0 0 14px;padding:6px 10px 6px 14px;animation-name:fromright}
-#alert .box img{width:40px;height:40px;object-fit:contain}
-#alert b{display:block;font-size:clamp(16px,4.6vw,21px);font-weight:900;color:#ffd54a;text-shadow:0 2px 0 #000a}
-#alert span{display:block;font-size:13px;font-weight:900}
-@keyframes fromleft{from{transform:translateX(-100%)}}
-@keyframes fromright{from{transform:translateX(100%)}}
+/* khatre ka alert: HUD ke neeche chota card, khatre wali taraf; screen saaf rehti hai */
+#alert{position:absolute;left:8px;right:8px;top:calc(114px + env(safe-area-inset-top));display:flex;justify-content:flex-start;pointer-events:none}
+#alert.mid{justify-content:center}
+#alert.right{justify-content:flex-end}
+#alert .box{display:flex;align-items:center;gap:7px;max-width:70%;background:#3a1512e8;border:2px solid #ffb02e;border-radius:12px;padding:4px 11px 4px 7px;animation:alertin .18s ease-out}
+#alert .box img{width:26px;height:26px;flex:none;object-fit:contain}
+#alert b{display:block;font-size:13px;line-height:1.25;font-weight:900;color:#ffd54a}
+#alert span{display:block;font-size:11px;line-height:1.25;font-weight:900}
+@keyframes alertin{from{opacity:0;transform:translateY(-8px)}}
+#hud:has(#bossbar:not([hidden])) #alert{top:calc(152px + env(safe-area-inset-top))}
 #combo{left:auto;right:12px;text-align:right;top:calc(158px + env(safe-area-inset-top));font-size:21px}
-@media (orientation:landscape) and (max-height:520px){#alert .box{top:104px}#combo{top:104px}}
+@media (orientation:landscape) and (max-height:520px){#alert{top:62px;left:200px;right:200px}#alert.left,#alert.right{justify-content:center}#alert .box{max-width:100%}#combo{top:104px}}
 
 /* level ka naqsha: asli zameen ki tasveer par bal khata rasta */
 .area .levels{display:flex;flex-direction:column;align-items:center;gap:14px;padding:16px 0;width:100%;border-radius:16px;background:linear-gradient(#0b142499,#0b142466),url(ui/levelmap.webp) center/360px repeat}
@@ -291,3 +282,23 @@ img{-webkit-user-drag:none}
 .area .levels button.water small{color:#8fe4ff}
 .area .levels button.boss small{color:#ffb14a}
 @keyframes nowpulse{from{filter:brightness(1)}to{filter:brightness(1.5) drop-shadow(0 0 8px #ffd54a)}}
+
+#combo{transform-origin:right center}
+
+/* HUD tarteeb: upar maloomat, neeche controls, beech khaali */
+#fire{right:10px;bottom:calc(14px + env(safe-area-inset-bottom));width:96px;height:96px;font-size:20px}
+#bAuto{right:33px;bottom:calc(118px + env(safe-area-inset-bottom));width:50px;height:50px;font-size:10px}
+#bAuto b{font-size:14px}
+#powers{flex-direction:row;left:8px;right:auto;bottom:calc(24px + env(safe-area-inset-bottom));gap:6px}
+#powers button{width:46px;height:46px}
+#powers button img{width:31px;height:31px}
+#powers button span{right:auto;left:50%;top:100%;bottom:auto;margin:5px 0 0;transform:translateX(-50%);font-size:10px}
+#powers button b{right:-4px;bottom:auto;top:-6px;min-width:19px;font-size:11px;line-height:15px}
+#heat{left:10px;bottom:calc(76px + env(safe-area-inset-bottom));width:196px;display:flex;align-items:center;gap:6px}
+#heat small{font-size:10px}
+#heat .bar{flex:1;width:auto;height:18px;margin:0;border-width:4px 9px}
+#combo{top:calc(112px + env(safe-area-inset-top));right:8px;font-size:17px}
+#combo small{font-size:10px}
+#alert.right~#combo,#alert:not([hidden])~#combo{top:calc(158px + env(safe-area-inset-top))}
+#toast{top:calc(158px + env(safe-area-inset-top));font-size:13px;padding:5px 12px}
+#hud:has(#bossbar:not([hidden])) #combo{top:calc(196px + env(safe-area-inset-top))}

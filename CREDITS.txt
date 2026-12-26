@@ -15,3 +15,6 @@ Kits and impact sounds (CC0): Kenney.
 Music (CC BY 3.0 / 4.0, compressed): "Air", "Themka", "Sweet Ice", "I didn't do it", "Fate" by Alexandr Zhelanov, https://soundcloud.com/alexandr-zhelanov (opengameart.org).
 Engine: three.js (MIT).
 Troll boss and police driver: generated with Tripo AI (tripo3d.ai).
+Traffic and new cars: Kenney Car Kit (kenney.nl), CC0.
+Guns: Kenney Blaster Kit, CC0. Skeletons: KayKit by Kay Lousberg, CC0. Orc boss: Kenney Mini Dungeon, CC0.
+Buildings, trees, driver: Kenney (CC0).
