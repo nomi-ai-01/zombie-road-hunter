@@ -79,18 +79,16 @@
   function warn(w) {
     $('toast').classList.remove('show');
     alertBox.querySelector('b').textContent = w.title; alertBox.querySelector('span').textContent = w.sub;
-    
     alertBox.className = /RIGHT/.test(w.sub) ? 'right' : /MIDDLE/.test(w.sub) ? 'mid' : 'left';
     alertBox.hidden = true; void alertBox.offsetWidth; alertBox.hidden = false;   // animation dobara shuru ho
-    clearTimeout(alertT); alertT = setTimeout(() => alertBox.hidden = true, 1500);
+    clearTimeout(alertT); alertT = setTimeout(() => alertBox.hidden = true, 1300);
   }
   const quake = { t:0, len:.7, power:0 };
   function shakeScreen(power) {
     if (quake.t > 0 && quake.power * quake.t / quake.len > power) return;
     quake.power = power; quake.len = quake.t = .25 + power * .55;
-    hud.classList.remove('quake'); if (power > .5) { void hud.offsetWidth; hud.classList.add('quake'); }
   }
-  function calm() { $('combo').hidden = true; alertBox.hidden = true; quake.t = 0; hud.classList.remove('quake', 'danger'); }
+  function calm() { $('combo').hidden = true; alertBox.hidden = true; quake.t = 0; hud.classList.remove('danger'); }
   function show(view, html, dim, actions = {}) {
     state.view = view; state.actions = actions;
     screen.className = (dim ? 'dim ' : '') + 'v-' + view; screen.innerHTML = html; screen.scrollTop = 0;
@@ -127,7 +125,7 @@
     if (state.busy) return;
     G.stop(); calm(); $('bossbar').hidden = true;
     state.busy = true; show('loading', '', false); await loading(menuAssets(), 'Loading…'); state.busy = false;
-    W.setArea(SH.level(S.data.unlocked).area); G.equip(); au.music('m_menu');
+    W.setStyle(S.data.road); W.setArea(SH.level(S.data.unlocked).area); G.equip(); au.music('m_menu');
     show('home', `${wallet()}<h1><img class="logo" src="ui/logo.webp" alt="Sky Hunter Rally"></h1>
       <div class="push"></div>
       <div class="dock">
@@ -150,7 +148,7 @@
     show('levels', `${back()}${wallet()}<h2>LEVELS</h2>${groups}${btn('home', img('home') + 'Back','alt')}`, true, { go:i => startRun(i, false) });
     screen.querySelector('.levels .now')?.scrollIntoView({ block:'center' });
   }
-  const TABS = [['cars','Cars'],['guns','Guns'],['parts','Parts'],['power','Power-ups']];
+  const TABS = [['cars','Cars'],['guns','Guns'],['parts','Parts'],['power','Power-ups'],['skins','Skins']];
   function garage(sel) {
     if (state.view !== 'garage') { state.tab = 'cars'; state.garageGun = undefined; state.garagePart = ''; }
     const i = state.garageCar = sel ?? (state.view === 'garage' ? state.garageCar : S.data.car);
@@ -169,13 +167,16 @@
     } else if (tab === 'guns') {
       body = SH.GUNS.map((g, k) => {
         const have = S.data.guns.includes(k), on = S.data.gun === k, see = (state.garageGun ?? S.data.gun) === k;
-        return `<div class="card item${see ? ' on' : ''}"><div class="line"><button class="pic" data-a="look:${k}" aria-label="See ${g.name}">${thumb(g.model)}</button><div class="info"><button class="name" data-a="look:${k}"><b>${g.name}</b><span class="muted">${g.info}</span><span class="muted">Damage ${g.dmg} · ${(1 / g.rate).toFixed(1)} shots/s</span></button>${on ? btn('none','Equipped','small',true) : have ? btn('gun:' + k,'Equip','small alt') : btn('gun:' + k, `Buy · ${g.cost}`, 'small', S.data.coins < g.cost)}</div></div></div>`;
+        return `<div class="card item${see ? ' on' : ''}"><div class="line"><button class="pic" data-a="look:${k}" aria-label="See ${g.name}">${thumb(g.model)}</button><div class="info"><button class="name" data-a="look:${k}"><b>${g.name}</b><span class="muted">${g.info}</span><span class="muted">Damage ${(g.dmg * (1 + .15 * (S.data.lv[k] || 0))).toFixed(2)} · ${(1 / g.rate).toFixed(1)} shots/s</span></button>${have ? (S.data.lv[k] >= 3 ? '<span class="muted">Upgrade MAX</span>' : btn('up:' + k, `Upgrade ${(S.data.lv[k] || 0) + 1}/3 · ${200 * ((S.data.lv[k] || 0) + 1)}`, 'small alt', S.data.coins < 200 * ((S.data.lv[k] || 0) + 1))) : ''}${on ? btn('none','Equipped','small',true) : have ? btn('gun:' + k,'Equip','small alt') : btn('gun:' + k, `Buy · ${g.cost}`, 'small', S.data.coins < g.cost)}</div></div></div>`;
       }).join('') + '<div class="muted">Tap a gun picture to see it on your car.</div>';
     } else if (tab === 'parts') {
       body = SH.PARTS.map((p, k) => {
         const have = S.data.parts.own.includes(p.id), on = S.data.parts.on[p.slot] === p.id;
         return `<div class="card item${on ? ' on' : ''}"><div class="line"><span class="pic">${thumb(p.model)}</span><div class="info"><span class="name"><b>${p.name}</b><span class="muted">${p.info}</span></span>${on ? btn('part:' + k,'Remove','small alt') : have ? btn('part:' + k,'Fit','small') : btn('part:' + k, `Buy · ${p.price}`, 'small', S.data.coins < p.price)}</div></div></div>`;
       }).join('');
+    } else if (tab === 'skins') {
+      const row = (title, list, one, many, col) => `<div class="muted">${title}</div>` + list.map((x, k) => `<div class="card item"><div class="line"><span style="width:34px;height:34px;border-radius:50%;border:2px solid #fff;background:#${x[1].toString(16).padStart(6,'0')}"></span><b style="flex:1">${x[0]}</b>${S.data[one] === k ? btn('none','Using','small',true) : S.data[many].includes(k) ? btn(one + ':' + k,'Use','small alt') : btn(one + ':' + k, `Buy · ${x[col]}`, 'small', S.data.coins < x[col])}</div></div>`).join('');
+      body = row('Car colors', SH.PAINTS, 'paint', 'paints', 2) + row('Gun skins', SH.SKINS, 'skin', 'skins', 3) + '<div class="muted">Sarak (road)</div>' + SH.ROADS.map((x, k) => `<div class="card item"><div class="line"><b style="flex:1">${x[0]}</b>${S.data.road === k ? btn('none','Using','small',true) : S.data.roads.includes(k) ? btn('road:' + k,'Use','small alt') : btn('road:' + k, `Buy · ${x[1]}`, 'small', S.data.coins < x[1])}</div></div>`).join('');
     } else {
       const WHAT = ['Blocks all hits for 7 seconds','Fires rockets at every enemy','Gives 1 life and fixes the car','5 seconds of super speed: smash through everything'];
       body = SH.POWERS.map((p, k) => `<div class="card item"><div class="line"><span class="pic">${img(ICONS[k], 'thumb')}</span><div class="info"><span class="name"><b>${p.name} × ${S.data.pw[k]}</b><span class="muted">${WHAT[k]}</span></span>${btn('pw:' + k, `Buy · ${p.price}`, 'small', S.data.coins < p.price || S.data.pw[k] >= 99)}</div></div></div>`).join('');
@@ -187,6 +188,10 @@
       buy:() => { if (!S.data.cars.includes(i) && pay(c.price)) { S.data.cars.push(i); S.data.car = i; S.write(); } garage(i); },
       look:k => { state.garageGun = k; garage(i); },
       gun:k => { state.garageGun = k; if (S.data.guns.includes(k) || pay(SH.GUNS[k].cost)) { if (!S.data.guns.includes(k)) S.data.guns.push(k); S.data.gun = k; S.write(); } garage(i); },
+      up:k => { const n = S.data.lv[k] || 0; if (n < 3 && pay(200 * (n + 1))) { S.data.lv[k] = n + 1; S.write(); } garage(i); },
+      paint:k => { if (S.data.paints.includes(k) || pay(SH.PAINTS[k][2])) { if (!S.data.paints.includes(k)) S.data.paints.push(k); S.data.paint = k; S.write(); } garage(i); },
+      skin:k => { if (S.data.skins.includes(k) || pay(SH.SKINS[k][3])) { if (!S.data.skins.includes(k)) S.data.skins.push(k); S.data.skin = k; S.write(); } garage(i); },
+      road:k => { if (S.data.roads.includes(k) || pay(SH.ROADS[k][1])) { if (!S.data.roads.includes(k)) S.data.roads.push(k); S.data.road = k; S.write(); } garage(i); },
       part:k => {
         const p = SH.PARTS[k], P = S.data.parts;
         if (P.on[p.slot] === p.id) delete P.on[p.slot];
@@ -214,12 +219,13 @@
     const line = (label, a, val) => `<div class="line"><span>${label}</span>${btn(a, val, 'small alt')}</div>`;
     show('settings', `<div class="mid"><h2>SETTINGS</h2><div class="card">
       ${line('Music','music', d.music ? 'On' : 'Off')}${line('Sound effects','sfx', d.sfx ? 'On' : 'Off')}${line('Vibration','vib', d.vib ? 'On' : 'Off')}
-      ${line('Graphics','quality', {auto:'Auto',high:'High',low:'Low'}[d.quality])}</div>
+      ${line('Steering','sens', {0.7:'Slow',1:'Normal',1.4:'Fast'}[d.sens])}${line('Graphics','quality', {auto:'Auto',high:'High',low:'Low'}[d.quality])}</div>
       <div class="row">${btn('credits','Credits','alt small')}${state.settingsFrom === 'pause' ? '' : btn('reset', state.confirmReset ? 'Tap again to erase' : 'Reset progress','alt small')}</div>
       ${btn('back','Back')}</div>`, true, {
       music:() => { d.music = !d.music; S.write(); au.refresh(); settings(); },
       sfx:() => { d.sfx = !d.sfx; S.write(); settings(); },
       vib:() => { d.vib = !d.vib; S.write(); settings(); },
+      sens:() => { d.sens = { 0.7:1, 1:1.4, 1.4:.7 }[d.sens]; S.write(); settings(); },
       quality:() => { d.quality = { auto:'high', high:'low', low:'auto' }[d.quality]; S.write(); applyQuality(); fps.n = fps.t = 0; settings(); },
       reset:() => { if (!state.confirmReset) { state.confirmReset = true; settings(); return; } state.confirmReset = false; S.reset(); toast('Progress erased'); home(); },
       back:() => { state.confirmReset = false; back(); }
@@ -236,7 +242,7 @@
       <p><b>Scenery (CC BY 4.0):</b> roadblock by LiliumLetifer; rock by Mykhailo Ohorodnichuk; trees by DJMaesen, Igor_K. and Nicholas-3D; Mountaintop by Matthew Burdette; Mountain Cabin by Alex Safayan.</p>
       <p><b>Road, wrecks and street junk (CC BY 4.0):</b> Zombie Apocalypse Kit by Quaternius; Low Poly PSX Truck by Jorma Rysky; Rocks by Cyprienxld.</p>
       <p><b>Snow and maple (CC BY 4.0, simplified):</b> Snow Trees Pack by EFX; Maple Trees by Jagobo.</p>
-      <p><b>Kits and impact sounds (CC0):</b> Kenney.</p><p><b>Troll boss and police driver:</b> generated with Tripo AI (tripo3d.ai).</p>
+      <p><b>Traffic and new cars (CC0):</b> Kenney Car Kit. <b>Guns (CC0):</b> Kenney Blaster Kit. <b>Skeletons (CC0):</b> KayKit by Kay Lousberg. <b>Orc (CC0):</b> Kenney Mini Dungeon.</p><p><b>Kits and impact sounds (CC0):</b> Kenney.</p><p><b>Troll boss and police driver:</b> generated with Tripo AI (tripo3d.ai).</p>
       <p><b>Music (CC BY 3.0 / 4.0, compressed):</b> "Air", "Themka", "Sweet Ice", "I didn't do it", "Fate" by Alexandr Zhelanov (soundcloud.com/alexandr-zhelanov).</p><p><b>Engine:</b> three.js (MIT).</p></div>
       ${btn('settings','Back')}</div>`, true);
   }
@@ -261,7 +267,7 @@
     state.busy = false; state.lastLevel = level; state.endless = endless;
     drag.id = null; setFire(false); $('bossbar').hidden = true;
     show('play', '', false);
-    G.start(level, endless); R.compile(scene, camera);
+    G.start(level, endless); G.warm(() => R.compile(scene, camera));
     if (!S.data.tut) { G.pause(true); help(true); hud.hidden = true; }
     else toast(endless ? 'Endless mode: survive!' : `Level ${level} · ${SH.AREAS[SH.level(level).area].name}`);
   }
@@ -287,7 +293,7 @@
       else if (r.level >= SH.CONFIG.LEVELS) { head = `<h2>YOU WIN!</h2>${stars(r.stars)}<p>All ${SH.CONFIG.LEVELS} levels cleared. Now chase a high score.</p>`; main = btn('endless', img('play') + 'Endless mode','big'); }
       else { head = `${banner('levelclear',`Level ${r.level} clear`)}<p>Level ${r.level}</p>${stars(r.stars)}`; main = btn('next', img('play') + 'Next level','big'); }
       const revive = !r.win && !G.state.revived ? btn('revive', `Continue here · ${G.REVIVE} coins`, 'alt', S.data.coins < G.REVIVE) : '';
-      show(r.win ? 'complete' : 'over', `${wallet()}<div class="mid end">${head}${stats}${revive}${main}
+      show(r.win ? 'complete' : 'over', `${wallet()}<div class="mid end">${head}${stats}${r.goals ? `<p class="muted">${r.goals.map(x => (x[1] ? '★ ' : '☆ ') + x[0]).join(' · ')}</p>` : ''}${revive}${main}
         <div class="tiles">${tile('garage','garage','Garage')}${r.win ? tile('retry','play','Replay') : tile('levels','map','Levels')}${tile('home','home','Menu')}</div></div>`, true, {
         retry:() => startRun(r.level, r.endless), next:() => startRun(r.level + 1, false), endless:() => startRun(1, true),
         revive:() => { if (G.revive()) { show('play', '', false); au.unlock(); toast('Keep going!'); } },
@@ -336,7 +342,7 @@
   const drag = { id:null, x:0 };
   const canvas = R.domElement;
   canvas.addEventListener('pointerdown', e => { au.unlock(); if (state.view === 'play') { drag.id = e.pointerId; drag.x = e.clientX; try { canvas.setPointerCapture(e.pointerId); } catch (_) {} } });
-  canvas.addEventListener('pointermove', e => { if (e.pointerId !== drag.id) return; G.steerBy((e.clientX - drag.x) / Math.min(window.innerWidth, 800) * 15); drag.x = e.clientX; });
+  canvas.addEventListener('pointermove', e => { if (e.pointerId !== drag.id) return; G.steerBy((e.clientX - drag.x) / Math.min(window.innerWidth, 800) * 15 * S.data.sens); drag.x = e.clientX; });
   const endDrag = e => { if (e.pointerId === drag.id) drag.id = null; };
   canvas.addEventListener('pointerup', endDrag); canvas.addEventListener('pointercancel', endDrag);
   const fire = $('fire');
@@ -419,7 +425,7 @@
     camera.lookAt(look);
     if (playing && state.view === 'play' && quake.t > 0) {
       const k = quake.power * Math.max(0, quake.t / quake.len); quake.t -= dt;
-      camera.position.x += (Math.random() - .5) * k * 1.1; camera.position.y += (Math.random() - .5) * k * .9; camera.rotateZ((Math.random() - .5) * k * .09);
+      camera.position.x += (Math.random() - .5) * k * .55; camera.position.y += (Math.random() - .5) * k * .45; camera.rotateZ((Math.random() - .5) * k * .035);
     }
     W.skyView(camera);
     R.render(scene, camera);

@@ -62,12 +62,16 @@ SH.game = (() => {
     car.carIndex = ci; car.gunIndex = gi;
   }
 
+  const skinMats = new Map();
   const fitted = slot => SH.PARTS.find(p => p.id === S.data.parts.on[slot]);
   // gaari + lage hue parts + gun. Khel aur garage dono yahi istemal karte hain
   function buildCar(ci, gi, cast = false) {
     const c = typeof ci === 'object' ? ci : SH.CARS[ci], G = SH.GUNS[gi], group = new T.Group();
     const tpl = A.template(c.id, { length:c.len || 3.7, yaw:c.yaw, std:true, wheels:!c.boat });
     const body = A.instance(tpl, { shadow:cast }); group.add(body);
+    const tint = (root, hex, glow) => { if (hex === 0xffffff) return; root.traverse(o => { if (!o.isMesh) return; const key = o.material.uuid + hex;
+      if (!skinMats.has(key)) { const m = o.material.clone(); m.color.multiply(new T.Color(hex)); if (glow) m.emissive.set(glow); skinMats.set(key, m); } o.material = skinMats.get(key); }); };
+    if (!c.boat) tint(body, SH.PAINTS[S.data.paint][1]);
     let wheels = body.userData.wheels;
     const tyre = !c.boat && fitted('tyre');
     if (tyre && wheels.length) wheels.forEach((w, i) => {
@@ -84,6 +88,7 @@ SH.game = (() => {
       const hits = [-.5, 0, .5].map(x => new T.Raycaster(new T.Vector3(x, 9, z), new T.Vector3(0, -1, 0)).intersectObject(body, true)[0]).filter(Boolean);
       b.position.set(0, (hits.length ? Math.max(...hits.map(h => h.point.y)) : tpl.size.y * .6) - .05, z); group.add(b); }
     const gun = A.instance(A.template(G.model, { length:G.len }), { shadow:cast });
+    tint(gun, SH.SKINS[S.data.skin][1], SH.SKINS[S.data.skin][2]);
     // gun ka dasta chhat ke andar, taake hawa mein na lage
     const h = c.gunAt ? c.gunAt[0] : tpl.size.y - gun.userData.size.y * .22 - .06, gz = c.gunAt ? c.gunAt[1] : .1; gun.position.set(0, h, gz); group.add(gun);
     const muzzle = new T.Vector3(0, h + gun.userData.size.y * .7, gz - gun.userData.size.z / 2);
@@ -151,7 +156,7 @@ SH.game = (() => {
     scene.add(o); return o;
   }
   function release(o) { scene.remove(o); const l = pool.get(o.userData.type); if (l && l.length < 24) l.push(o); }
-  const HEIGHT = { ghost:1.7, zombie:2.3, zombie_green:2.2 };
+  const HEIGHT = { ghost:1.7, zombie:2.3, zombie_green:2.2, zombie_skel:2.3, zombie_skel2:2.3 };
   // parinde paron ki chorai se, ostrich oonchai se
   const RIG = { bird_gull:['span', 3.2, 6], bird_goose:['span', 3.4, 1], ostrich:['skin', 2.8, 1] };
   function rigged(model, size) {
@@ -191,6 +196,10 @@ SH.game = (() => {
       const mat = m.children[0].material.clone(); mat.transparent = true; mat.depthWrite = false; mat.color.set(0x55565c);
       m.traverse(x => { if (x.isMesh) x.material = mat; }); g.userData.mat = mat; return g;
     }
+    if (type === 'coin') { const g = new T.Group(), c = new T.Group(), gold = new T.MeshLambertMaterial({ color:0xffc31f, emissive:0x6a4200 });
+      const disc = new T.Mesh(new T.CylinderGeometry(.48,.48,.12,20), gold); disc.rotation.x = Math.PI/2; c.add(disc, new T.Mesh(new T.TorusGeometry(.46,.09,8,24), gold)); c.position.y = .8; g.add(c); return g; }
+    if (type === 'magnet') { const g = new T.Group(), c = new T.Group(), red = new T.MeshLambertMaterial({ color:0xff3b30, emissive:0x550a05 }), tip = new T.MeshLambertMaterial({ color:0xeeeeff, emissive:0x333344 });
+      c.add(new T.Mesh(new T.TorusGeometry(.6,.22,10,24,Math.PI), red)); for (const x of [-.6,.6]) { const m = new T.Mesh(new T.CylinderGeometry(.22,.22,.45,12), tip); m.position.set(x,-.22,0); c.add(m); } c.position.y = 1.2; g.add(c); return g; }
     if (type === 'lifebox') { const g = new T.Group(), m = A.instance(A.template('lifebox', spec), { shadow });
       const green = new T.MeshLambertMaterial({ color:0x35e05a, emissive:0x0c5a1c });
       m.traverse(x => { if (x.isMesh) x.material = green; }); g.add(m);
@@ -215,7 +224,7 @@ SH.game = (() => {
     g.userData = { ramp, stubs }; return g;
   }
 
-  const WRECKS = ['x_wreck','x_truck','x_armored','car_soviet','car_stylized','car_adventure'], burnt = new Map();
+  const WRECKS = ['x_wreck','x_truck','x_armored','car_soviet','car_stylized','car_adventure','kc_taxi','kc_sedan_sports','kc_van','kc_truck','kc_suv'], burnt = new Map();
   const burn = m => { let b = burnt.get(m); if (!b) { b = m.clone(); b.color.multiplyScalar(.6); burnt.set(m, b); } return b; };
   function crashCar(name) {
     const info = name === 'v_boat' ? SH.BOAT : SH.CARS.find(c => c.id === name);
@@ -238,13 +247,13 @@ SH.game = (() => {
     const box = new T.Box3().setFromObject(g); g.userData.half = [(box.max.x - box.min.x) / 2, (box.max.z - box.min.z) / 2];
     g.userData.wheels = m.userData.wheels; return g;
   }
-  const TRAFFIC = ['car_stylized','car_adventure','car_renegade','car_soviet','car_offroad'];
+  const TRAFFIC = ['car_stylized','car_adventure','car_renegade','car_soviet','car_offroad','kc_taxi','kc_sedan_sports','kc_suv_luxury','kc_police','kc_van','kc_ambulance','kc_firetruck','kc_race'];
   // jis lane mein chalti gaari aage ho, wahan khari cheez na aaye (warna aar paar guzregi)
   const busy = x => hazards.some(h => h.own && !h.hit && Math.abs(h.x - x) < 2);
   const openLane = () => { const l = [-2.9, 0, 2.9].filter(x => !busy(x)); return l.length ? l[Math.random() * l.length | 0] : null; };
   function spawnTraffic() {
     if (!freeLane(-78)) return false;
-    const name = st.river ? 'v_boat' : TRAFFIC.filter((n, i) => SH.CARS[S.data.car].id !== n)[Math.random() * 4 | 0];
+    const name = st.river ? 'v_boat' : TRAFFIC[Math.random() * TRAFFIC.length | 0];
     const h = addHazard('car', 'traf:' + name, { x:((Math.random() * 3 | 0) - 1) * 2.9, z:-78, vx:0, hitT:0, own:st.cfg.speed * .45 });
     const [w, l] = h.obj.userData.half; h.hw = Math.min(1.25, w) - .1; h.hl = l - .15; h.obj.children[0].rotation.set(0,0,0);
     return true;
@@ -252,7 +261,7 @@ SH.game = (() => {
   // peeche se tez raftar hamla: pehle khabardar, phir gaari nikalti hai
   function spawnRaider() {
     if (hazards.some(h => h.behind)) return false;
-    const x = clamp(car.x, -LIMIT, LIMIT), name = st.river ? 'v_boat' : 'car_soviet';
+    const x = clamp(car.x, -LIMIT, LIMIT), name = st.river ? 'v_boat' : 'kc_police';
     const h = addHazard('car', 'traf:' + name, { x, z:30, vx:0, vz:-14, hitT:0, behind:true, passed:true });
     const [w, l] = h.obj.userData.half; h.hw = Math.min(1.25, w) - .1; h.hl = l - .15; h.obj.children[0].rotation.set(0,0,0);
     events('warn', { title:'ATTACK FROM BEHIND!', sub:side(x) }); SH.audio.sfx('alarm'); vibrate(90);
@@ -286,10 +295,10 @@ SH.game = (() => {
   }
 
   function assetsFor(level, endless) {
-    const list = ['lifebox','wall','roadblock','x_wreck','x_couch','rock','ghost','ostrich','zombie','zombie_green','debris_nut','debris_bolt','debris_plate','debris_tire',
-      'k_door','k_bumper','gun_smoke','gun_missile','a_Barrel','gun_bomb','r_river','r_bridge','r_path','a_Traffic_Cone', ...WRECKS, 'car_renegade', 'car_offroad', 'y_chunks', 'y_planks', 'v_boat', SH.AMMO[SH.GUNS[S.data.gun].ammo].model, ...carAssets()];
+    const list = ['lifebox','wall','roadblock','x_wreck','x_couch','rock','ghost','ostrich','zombie','zombie_green','zombie_skel','zombie_skel2','debris_nut','debris_bolt','debris_plate','debris_tire',
+      'k_door','k_bumper','gun_smoke','gun_missile','a_Barrel','gun_bomb','r_river','r_bridge','r_path','a_Traffic_Cone', ...WRECKS, ...TRAFFIC, 'y_chunks', 'y_planks', 'v_boat', SH.AMMO[SH.GUNS[S.data.gun].ammo].model, ...carAssets()];
     if (!endless && SH.level(level).river) list.push('ship');
-    if (endless) { list.push('brute', 'heli'); if (SH.CONFIG.TRIPO_MODELS) list.push('troll'); SH.AREAS.forEach(a => list.push(...a.birds)); SH.AREAS.forEach((a, i) => list.push(...W.assetsFor(i))); }
+    if (endless) { list.push('brute', 'brute_skel', 'orc', 'heli'); if (SH.CONFIG.TRIPO_MODELS) list.push('troll'); SH.AREAS.forEach(a => list.push(...a.birds)); SH.AREAS.forEach((a, i) => list.push(...W.assetsFor(i))); }
     else { const c = SH.level(level), b = SH.boss(level); list.push(b.model, ...SH.AREAS[c.area].birds, ...W.assetsFor(c.area)); }
     if (SH.CONFIG.TRIPO_MODELS) list.push('police');
     return list;
@@ -315,7 +324,7 @@ SH.game = (() => {
     W.lanes(true);
     clearAll();
     st.endless = endless; st.level = level; st.time = 0;
-    W.setArea(endless ? 0 : SH.level(level).area);
+    W.setStyle(S.data.road); W.setArea(endless ? 0 : SH.level(level).area);
     st.cfg = endless ? endlessCfg() : SH.level(level);
     const c = SH.CARS[S.data.car];
     st.river = !!st.cfg.river; W.setRiver(st.river);
@@ -323,6 +332,7 @@ SH.game = (() => {
     Object.assign(st, { running:true, over:false, result:null, score:0, lives:stats(c).lives, maxLives:stats(c).lives, kills:0, coinsRun:0, heat:0, hot:false,
       cool:0, shield:0, armor:S.data.parts.on.bumper ? 1 : 0, smokeT:0, invul:1.5, firing:false, hitsTaken:0, boss:null, bossDone:false, endT:0, nextBossKills:30, areaTimer:75,
       timers:{ fly:1.2, ground:4, rock:4.5, wall:7, box:14 } });
+    Object.assign(st, { magnet:0, coinT:3, magT:12, picked:0 });
     park();
     events('hud'); events('music', SH.AREAS[st.cfg.area].music);
     st.revived = false; st.weatherT = 30; st.weatherK = 0;
@@ -332,6 +342,14 @@ SH.game = (() => {
   }
   function weather(mode) {
     const name = SH.sky.set(st.cfg.area, mode); if (name) events('toast', name);
+  }
+  // har cheez pehle se aik dafa bana kar GPU par bhej do, taake khel ke beech atke nahi
+  function warm(compile) {
+    const types = ['rock','wall','lifebox','ghost','zombie','zombie_green','ostrich', ...SH.AREAS[st.cfg.area].birds, 'barrel','bomb','gun_smoke',
+      'debris_nut','debris_bolt','debris_plate','debris_tire', 'ammo:' + SH.GUNS[car.gunIndex].ammo, 'ammo:missile'];
+    if (!st.endless) types.push('boss:' + st.level);
+    const made = types.map(make);
+    compile(); made.forEach(release);
   }
   function stop() {
     // beech mein chhorne par bhi coins aur best score save hon
@@ -365,7 +383,7 @@ SH.game = (() => {
     else if (st.time - (st.called || 0) > 6 || st.time < (st.called || 0)) { st.called = st.time; SH.audio.sfx('bird'); }
   }
   function spawnGround() {
-    const c = st.cfg, opts = []; if (c.ostriches) opts.push('ostrich'); if (c.zombies) opts.push('zombie','zombie_green');
+    const c = st.cfg, opts = []; if (c.ostriches) opts.push('ostrich'); if (c.zombies) opts.push('zombie','zombie_green','zombie_skel','zombie_skel2');
     if (!opts.length) return;
     const type = opts[Math.random() * opts.length | 0], ost = type === 'ostrich';
     const e = addEnemy(ost ? 'ostrich' : 'zombie', type, { x:rnd(-LIMIT+.5, LIMIT-.5), z:-68, hp:c.enemyHp * (ost ? 2 : 2.4), hw: ost ? .7 : .75, coin: ost ? 4 : 3, pts: ost ? 25 : 20 });
@@ -385,13 +403,15 @@ SH.game = (() => {
     h.marker = new T.Mesh(markerGeo, markerMat); h.marker.scale.set(3,1,3); h.marker.position.set(h.x,.06,h.z); fxGroup.add(h.marker);
     h.sky = true;
     // level 3 ke baad kabhi do patthar aik saath (aik rasta hamesha khula)
+    let where = side(h.x);
     const two = x === undefined && st.cfg.n >= 3 && Math.random() < .45;
     if (two) {
       const x2 = h.x > 0 ? h.x - 3.4 : h.x + 3.4;
       const g = addHazard('rock', 'rock', { x:clamp(x2, -LIMIT, LIMIT), y:16, z:-83, hw:.75, hl:.7, spin:rnd(2,5), sky:true });
       g.marker = new T.Mesh(markerGeo, markerMat); g.marker.scale.set(3,1,3); g.marker.position.set(g.x,.06,g.z); fxGroup.add(g.marker);
+      if (side(g.x) !== where) where = [h.x, g.x].sort((a, b) => a - b).map(v => v < -1.4 ? 'LEFT' : v > 1.4 ? 'RIGHT' : 'MIDDLE').join(' + ');
     }
-    events('warn', { title: two ? 'FALLING ROCKS!' : 'FALLING ROCK!', sub:side(h.x), icon:'rock' }); SH.audio.sfx('alarm'); vibrate(50);
+    events('warn', { title: two ? 'FALLING ROCKS!' : 'FALLING ROCK!', sub:where, icon:'rock' }); SH.audio.sfx('alarm'); vibrate(50);
     return true;
   }
   function spawnWall() {
@@ -471,6 +491,7 @@ SH.game = (() => {
   function damage(e, amount) {
     if (e.dead) return;
     if (e.kind === 'barrel') { explode(e); return; }
+    if (e.boss && e.weak > 0) amount *= 3;
     e.hp -= amount; e.punch = .12;
     sparks(e.x, e.y + 1, e.z, 2, 4);
     if (e.hp > 0) { SH.audio.sfx('hit'); if (e.boss) events('boss', e); return; }
@@ -481,6 +502,7 @@ SH.game = (() => {
     sparks(e.x, e.y + 1, e.z, e.boss ? 24 : 7, e.boss ? 13 : 7); boomAt(e.x, e.y + 1, e.z, e.boss ? 9 : 2.6);
     SH.audio.sfx(e.boss ? 'boom' : 'kill');
     if (e.boss) {
+      if (e.orb) fxGroup.remove(e.orb);
       if (e.strike) { fxGroup.remove(e.strike); e.strike = null; }
       // bara boss wahin gire jahan nazar aaye
       if (big(e)) { e.obj.position.z = Math.min(e.z, -13); e.obj.userData.play(/Death/, true); SH.audio.sfx('troll_die'); dying.push({ obj:e.obj, z:e.z, life:1.7, still:true }); } else release(e.obj);
@@ -497,7 +519,7 @@ SH.game = (() => {
   }
   function vibrate(ms) { if (S.data.vib && navigator.vibrate) try { navigator.vibrate(ms); } catch (e) {} }
   function hurt() {
-    if (!st.running || st.invul > 0 || st.shield > 0 || st.nitro > 0 || st.air > 0 || st.over) return false;
+    if (!st.running || st.invul > 0 || st.shield > 0 || st.nitro > 0 || st.air > 0 || st.over || st.bossDone) return false;
     st.combo = 0; st.comboT = 0; events('combo', 0);
     if (st.armor > 0) { st.armor = 0; st.invul = 1.4; SH.audio.sfx('crash'); vibrate(60); events('toast','Steel bumper took the hit!'); sparks(car.x, .8, -1.8, 10, 6); return true; }
     st.lives--; st.hitsTaken++; st.invul = 1.4; breakPart(st.maxLives - st.lives); SH.audio.sfx('hurt'); vibrate(90); events('hurt'); events('hud');
@@ -538,7 +560,8 @@ SH.game = (() => {
       S.progress('endless', st.score, true);
     } else if (win) {
       res.coins += addCoins(30 + st.level * 3);
-      res.stars = st.hitsTaken <= 1 ? 3 : st.hitsTaken <= 3 ? 2 : 1;
+      res.goals = [['Level clear', true], ['No life lost', st.hitsTaken === 0], [`Road coins ${Math.min(st.picked, 15)}/15`, st.picked >= 15]];
+      res.stars = res.goals.filter(x => x[1]).length;
       S.data.stars[st.level] = Math.max(S.data.stars[st.level] || 0, res.stars);
       S.data.unlocked = Math.max(S.data.unlocked, Math.min(SH.CONFIG.LEVELS, st.level + 1));
       const k = Math.random() * 3 | 0; S.data.pw[k] = Math.min(99, S.data.pw[k] + 1); res.gift = SH.POWERS[k].name;
@@ -566,6 +589,7 @@ SH.game = (() => {
     if (i === 2 && st.lives >= st.maxLives) { events('toast','Lives are already full'); return false; }
     if (i === 0 && st.shield > 0) return false;
     if (i === 3 && st.nitro > 0) return false;
+    if (i === 1 && !enemies.some(e => e.z > -70) && !hazards.some(h => h.kind !== 'bridge' && h.z > -60 && h.z < 0)) { events('toast','No target yet'); return false; }
     S.data.pw[i]--; 
     if (i === 3) { st.nitro = 5; events('toast','NITRO!'); SH.audio.sfx('nitro'); vibrate(120); events('quake', .5); }
     if (i === 0) { st.shield = 7; events('toast','Shield on'); SH.audio.sfx('pickup'); }
@@ -589,7 +613,7 @@ SH.game = (() => {
     const gun = SH.GUNS[car.gunIndex];
     st.cool = gun.rate; st.heat += gun.heat; if (st.heat >= 1) { st.heat = 1; st.hot = true; events('toast','Gun overheated!'); }
     const near = enemies.filter(e => e.z <= 0 && e.z >= -58).map(e => [-e.z + Math.abs(e.x - car.x) * 1.6 + (e.boss ? 14 : 0), e]).sort((a, b) => a[0] - b[0]).map(v => v[1]);
-    const dmg = gun.dmg + SH.CARS[car.carIndex].dmg, opt = { dmg, splash:gun.splash };
+    const dmg = gun.dmg * (1 + .15 * (S.data.lv[car.gunIndex] || 0)) + SH.CARS[car.carIndex].dmg, opt = { dmg, splash:gun.splash };
     if (gun.mode === 'twin') for (const s of [-.4, .4]) fireAmmo(gun.ammo, car.x + s, near[0] || null, opt);
     else if (gun.mode === 'spread') [0,1,2].forEach(k => fireAmmo(gun.ammo, car.x, near[k] || near[0] || null, { ...opt, aimX:car.x + (k - 1) * 9 }));
     else fireAmmo(gun.ammo, car.x, near[0] || null, opt);
@@ -734,6 +758,10 @@ SH.game = (() => {
 
     // hazards
     for (const hz of [...hazards]) {
+      if (!hz.judged && !hz.hit && ['car','wall','rock'].includes(hz.kind) && hz.z > .5 && hz.z < 4) {
+        hz.judged = true; const gap = Math.abs(hz.x - car.x) - (CAR_HW + hz.hw - .2);
+        if (gap >= 0 && gap < .9 && !st.air && st.invul <= 0) { st.score += 50; addCoins(1); events('toast','NEAR MISS! +50'); events('hud'); }
+      }
       hz.z += (hz.own && !hz.hit ? speed - hz.own : hz.vz ?? speed) * dt * (hz.kind !== 'bridge' && hz.vz && st.nitro > 0 ? 1.6 : 1);
       if (hz.kind === 'bridge') {
         hz.obj.position.set(0, 0, hz.z);
@@ -790,11 +818,20 @@ SH.game = (() => {
       if (hz.z > 6) removeHazard(hz);
     }
 
+    // sarak par coins aur magnet
+    st.magnet -= dt; st.coinT -= dt; st.magT -= dt;
+    const drop = (type, x, z) => { const o = make(type); o.position.set(x, 0, z); pickups.push({ obj:o, x, z, type }); };
+    if (!st.bossDone && st.coinT <= 0) { st.coinT = rnd(4, 6); const x = (openLane() ?? 0); for (let i = 0; i < 6; i++) drop('coin', x, -72 - i * 3); }
+    if (!st.bossDone && st.magT <= 0) { st.magT = rnd(20, 28); drop('magnet', openLane() ?? 0, -96); }
     // boxes
     for (const k of [...pickups]) {
       k.z += speed * dt; k.obj.position.z = k.z; k.obj.children[0].rotation.y += dt * 2.5;
+      if (k.type === 'coin' && st.magnet > 0 && k.z > -18) { k.x += (car.x - k.x) * Math.min(1, dt * 9); k.z += (0 - k.z) * Math.min(1, dt * 5); }
+      k.obj.position.x = k.x;
       const got = Math.abs(k.z) < CAR_HL + .5 && Math.abs(k.x - car.x) < CAR_HW + .7;
-      if (got) {
+      if (got && k.type === 'coin') { st.picked++; addCoins(2); SH.audio.sfx('click'); events('hud'); }
+      else if (got && k.type === 'magnet') { st.magnet = 9; events('toast','MAGNET!'); SH.audio.sfx('pickup'); }
+      else if (got) {
         if (st.lives < st.maxLives) { st.lives++; events('toast','+1 life'); } else events('toast','+' + addCoins(10) + ' coins');
         SH.audio.sfx('pickup'); S.progress('box'); S.write(); events('hud');
       }
@@ -815,6 +852,10 @@ SH.game = (() => {
   const big = e => e.kind === 'troll' || e.kind === 'brute';
   function updateBoss(e, dt) {
     const enraged = e.hp < e.maxHp * .5;
+    // weak point: har 7 second baad 2.5 second ke liye hara gola, tab damage 3 guna
+    if (!e.orb) { e.orb = new T.Mesh(new T.IcosahedronGeometry(.6, 1), new T.MeshBasicMaterial({ color:0x39ff6a, wireframe:true })); fxGroup.add(e.orb); e.weakT = 5; }
+    if (e.mode === 'fight' && (e.weakT -= dt) <= 0) { e.weakT = 7; e.weak = 2.5; events('toast','WEAK POINT! 3x damage'); }
+    e.weak -= dt; e.orb.visible = e.weak > 0; e.orb.position.set(e.x, e.y + (e.ground ? 3 : 1.6), e.z + 1.8); e.orb.rotation.y += dt * 4;
     const baseZ = e.ground ? -23 : -21, baseY = e.ground ? 0 : 2.4;
     if (e.mode === 'enter') { e.z += 22 * dt; if (e.z >= baseZ) { e.z = baseZ; e.mode = 'fight'; } }
     else if (e.mode === 'fight') {
@@ -824,7 +865,16 @@ SH.game = (() => {
         e.attack = Math.max(1.15, (3 - st.cfg.n * .03) * (big(e) ? .74 : .84)) * (enraged ? .78 : 1);
         if (big(e) && e.pattern % 4 === 0) e.extra = .6;   // giant ek ke baad doosra patthar bhi phenkta hai
         const n = e.pattern++ % 4;
-        if (n === 1 && st.cfg.n >= 4) { // do lane, ek khali
+        if (n === 0 && e.pattern > 1) { // har boss ka apna khaas hamla; hamesha nikalne ka rasta rehta hai
+          const gap = (Math.random() * 3 | 0) - 1, open = [-1,0,1].filter(l => l !== gap);
+          let name = 'GHOST SWARM';
+          if (e.kind === 'ghost') for (const x of [-3, 0, 3]) spawnFlyer(x);
+          else if (e.kind === 'ostrich') { name = 'DOUBLE CHARGE'; e.again = 1; e.pattern = 2; e.attack = .1; }
+          else { name = e.kind === 'bird' ? 'FEATHER STORM' : e.kind === 'heli' ? 'CARPET BOMB' : 'GROUND SMASH';
+            open.forEach(l => throwRock(l * 3, e)); throwRock(gap * 3, e, -16); events('quake', .5); }
+          events('warn', { title:name + '!', sub:'DODGE' });
+        }
+        else if (n === 1 && st.cfg.n >= 4) { // do lane, ek khali
           const gap = (Math.random()*3|0) - 1;
           for (const lane of [-1,0,1]) if (lane !== gap) throwRock(lane * 3, e);
         } else if (n === 2 && st.cfg.n >= 2) { // jhapatta
@@ -847,7 +897,7 @@ SH.game = (() => {
       if (!e.struck && e.z > -3 && Math.abs(e.x - car.x) < CAR_HW + e.hw - .5) { e.struck = true; hurt(); if (st.over) return; }
       if (e.z >= -2) { e.mode = 'back'; if (e.strike) { fxGroup.remove(e.strike); e.strike = null; } if (e.kind === 'ghost') e.obj.userData.play(/Flying_Idle/); if (big(e)) e.obj.userData.play(/Walk|Run/); }
     } else if (e.mode === 'back') {
-      e.z -= 22 * dt; e.y += (baseY - e.y) * Math.min(1, dt*3); if (e.z <= baseZ) { e.z = baseZ; e.mode = 'fight'; }
+      e.z -= 22 * dt; e.y += (baseY - e.y) * Math.min(1, dt*3); if (e.z <= baseZ) { e.z = baseZ; e.mode = 'fight'; if (e.again) { e.again = 0; e.pattern = 2; e.attack = .1; } }
     }
     if (e.rotors) { spin(e.rotors[0], UP, dt * 22); spin(e.rotors[1], SIDE, dt * 30); e.obj.rotation.z = -e.x * .04; e.obj.rotation.x = e.mode === 'charge' ? .3 : .08; }
     if (e.kind === 'bird') { e.obj.rotation.z = Math.sin(e.t*2)*.1; e.obj.rotation.x = e.mode === 'charge' ? .5 : .1; }
@@ -859,12 +909,12 @@ SH.game = (() => {
     if (!o) return; o.parent.getWorldQuaternion(parentQ).invert(); axisV.copy(axis).applyQuaternion(parentQ).normalize();
     o.quaternion.premultiply(turnQ.setFromAxisAngle(axisV, a));
   }
-  function throwRock(x, e) {
-    const h = addHazard('rock', e.kind === 'heli' ? 'bomb' : 'rock', { x, z:e.z + 2, y:5, hw:.75, hl:.7, spin:6, fallAt:-99, vz: 17 + st.cfg.n * .2 });
+  function throwRock(x, e, dz = 0) {
+    const h = addHazard('rock', e.kind === 'heli' ? 'bomb' : 'rock', { x, z:e.z + 2 + dz, y:5, hw:.75, hl:.7, spin:6, fallAt:-99, vz: 17 + st.cfg.n * .2 });
     h.marker = new T.Mesh(markerGeo, markerMat); h.marker.scale.set(3,1,3); h.marker.position.set(x,.06,h.z); fxGroup.add(h.marker);
   }
 
-  return { init, revive, REVIVE, buildCar, carAssets, stats, officerTick, setShadows, equip, assetsFor, start, stop, update, steerBy, usePower, state:st, car,
+  return { init, warm, revive, REVIVE, buildCar, carAssets, stats, officerTick, setShadows, equip, assetsFor, start, stop, update, steerBy, usePower, state:st, car,
     set firing(v) { st.firing = v && st.running; },
     set targetX(v) { car.tx = clamp(v, -LIMIT, LIMIT); },
     get lists() { return { enemies, hazards, bullets, pickups, debris }; },

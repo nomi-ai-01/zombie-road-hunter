@@ -1,7 +1,7 @@
 'use strict';
 SH.save = (() => {
   const fresh = () => ({ coins:0, car:0, cars:[0], gun:0, guns:null, parts:null, pw:[2,2,2,2], auto:true, daily:null, unlocked:1, stars:{}, best:0,
-    tut:false, music:true, sfx:true, vib:true, quality:'auto', mis:null });
+    tut:false, paint:0, paints:[0], skin:0, skins:[0], lv:{}, sens:1, road:0, roads:[0], music:true, sfx:true, vib:true, quality:'auto', mis:null });
   let d = fresh();
   const int = (v, lo, hi, def) => Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.floor(v))) : def;
   try {
@@ -23,6 +23,12 @@ SH.save = (() => {
     for (const x of SH.PARTS) if (p.on && p.on[x.slot] === x.id && d.parts.own.includes(x.id)) d.parts.on[x.slot] = x.id;
   };
   tidy();
+  for (const [one, many, list] of [['paint','paints',SH.PAINTS],['skin','skins',SH.SKINS], ['road','roads',SH.ROADS]]) {
+    d[many] = Array.isArray(d[many]) ? d[many].filter(i => list[i]) : [0]; if (!d[many].includes(0)) d[many].push(0);
+    if (!d[many].includes(d[one])) d[one] = 0;
+  }
+  d.lv = d.lv && typeof d.lv === 'object' ? d.lv : {};
+  d.sens = [.7,1,1.4].includes(d.sens) ? d.sens : 1;
   d.auto = d.auto !== false;
   d.pw = [0,1,2,3].map(i => int(d.pw && d.pw[i], 0, 99, 2));
   d.unlocked = int(d.unlocked, 1, SH.CONFIG.LEVELS, 1);
@@ -31,7 +37,7 @@ SH.save = (() => {
   const api = {
     get data() { return d; },
     write() { try { localStorage.setItem(SH.CONFIG.SAVE_KEY, JSON.stringify(d)); } catch (e) {} },
-    reset() { const keep = { daily:d.daily, auto:d.auto, music:d.music, sfx:d.sfx, vib:d.vib, quality:d.quality }; d = Object.assign(fresh(), keep); tidy(); api.write(); },
+    reset() { const keep = { daily:d.daily, auto:d.auto, music:d.music, sfx:d.sfx, vib:d.vib, sens:d.sens, quality:d.quality }; d = Object.assign(fresh(), keep); tidy(); api.write(); },
     // rozana inaam: har din aik dafa, lagatar din par zyada
     daily() {
       const day = t => `${t.getFullYear()}-${t.getMonth()+1}-${t.getDate()}`, now = new Date(), y = new Date(now.getTime() - 864e5);
