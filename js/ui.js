@@ -11,8 +11,8 @@
   catch (e) { $('loading').innerHTML = '<p>Your browser could not start 3D graphics (WebGL).<br>Please update the browser and try again.</p>'; return; }
   R.outputEncoding = T.sRGBEncoding; $('stage').append(R.domElement);
   const scene = new T.Scene(), camera = new T.PerspectiveCamera(60, 1, .5, 260);
-  const hemi = new T.HemisphereLight(0xffffff, 0x8a6a50, .72); scene.add(hemi);
-  const sun = new T.DirectionalLight(0xfff0d0, .62); sun.position.set(7, 16, 9); scene.add(sun);
+  const hemi = new T.HemisphereLight(0xffffff, 0x6a5548, .66); scene.add(hemi);
+  const sun = new T.DirectionalLight(0xfff0d0, .85); sun.position.set(10, 13, 6); scene.add(sun);
   Object.assign(sun.shadow.camera, { left:-12, right:12, top:14, bottom:-30, near:1, far:60 }); sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -.0015;
   W.init(scene);
 
@@ -88,7 +88,7 @@
     if (quake.t > 0 && quake.power * quake.t / quake.len > power) return;
     quake.power = power; quake.len = quake.t = .25 + power * .55;
   }
-  function calm() { $('combo').hidden = true; alertBox.hidden = true; quake.t = 0; hud.classList.remove('danger'); }
+  function calm() { $('pops').textContent = ''; $('combo').hidden = true; alertBox.hidden = true; quake.t = 0; hud.classList.remove('danger'); }
   function show(view, html, dim, actions = {}) {
     state.view = view; state.actions = actions;
     screen.className = (dim ? 'dim ' : '') + 'v-' + view; screen.innerHTML = html; screen.scrollTop = 0;
@@ -316,12 +316,21 @@
     powerButtons.forEach((b, i) => { const h = `<img src="ui/${ICONS[i]}.webp" alt=""><span>${SH.POWERS[i].name}</span><b>${S.data.pw[i]}</b>`; if (b.innerHTML !== h) b.innerHTML = h; b.classList.toggle('empty', !S.data.pw[i]); });
   }
   const heatBar = document.querySelector('#heat b'), heatBox = $('heat');
+  const popV = new THREE.Vector3();
+  function popText(d) {
+    const box = $('pops'); if (box.childElementCount > 9) box.firstChild.remove();
+    popV.set(d.x, d.y, d.z).project(camera); if (popV.z > 1) return;
+    const el = document.createElement('span'); el.textContent = d.text; if (d.big) el.className = 'big';
+    el.style.left = Math.max(8, Math.min(92, (popV.x + 1) * 50)) + '%'; el.style.top = Math.max(18, Math.min(78, (1 - popV.y) * 50)) + '%';
+    el.onanimationend = () => el.remove(); box.append(el);
+  }
   function events(type, data) {
     if (type === 'hud') drawHud();
     else if (type === 'frame') { heatBar.style.width = (G.state.heat * 100).toFixed(0) + '%'; heatBox.classList.toggle('hot', G.state.hot); }
     else if (type === 'toast') toast(data);
     else if (type === 'warn') warn(data);
     else if (type === 'quake') shakeScreen(data);
+    else if (type === 'pop') popText(data);
     else if (type === 'combo') { const c = $('combo'); c.hidden = !(data >= 2); if (!c.hidden) { c.innerHTML = `COMBO ×${data}${data >= 5 ? '<small>DOUBLE COINS</small>' : ''}`; c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop'); } }
     else if (type === 'music') au.music(data);
     else if (type === 'boss') { const el = $('bossbar'); el.hidden = !data; if (data) { el.querySelector('span').textContent = data.name; el.querySelector('b').style.width = Math.max(0, 100 * data.hp / data.maxHp) + '%'; } drawHud(); }
@@ -415,7 +424,7 @@
     if (state.view !== 'pause') G.officerTick(dt, !!playing);
     if (playing) {
       const cx = G.car.x * .6;
-      camera.position.set(cx, 5.6, 9.2); look.set(cx * .8, 1.2, -9);
+      camera.position.set(cx, 4.9, 8.8); look.set(cx * .8, 1.15, -9);
       if (state.shake > 0) { state.shake -= dt; camera.position.x += (Math.random() - .5) * state.shake; camera.position.y += (Math.random() - .5) * state.shake; }
     } else { const a = Math.sin(clock * .25) * .12 + .6; camera.position.set(Math.sin(a) * 7.8, 3.5, Math.cos(a) * 7.8); look.set(0, 1.05, 0); }
     // menu mein gaari ko buttons se bachane ke liye tasveer upar (ya landscape mein baayen) khiskao

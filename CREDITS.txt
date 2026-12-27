@@ -26,3 +26,5 @@ Eagle (CC0): Quaternius, Animal Pack Vol.2 (recoloured).
 Rock, fire, animal and rocket sounds, gunshot (CC0): rubberduck (opengameart.org), trimmed and converted.
 Dinosaurs, snake, spider, rat, frog, wasp, shark, dolphin, whale, tanks (CC0): Quaternius - https://quaternius.com
 Village, city, fort and cloud models (CC0): Quaternius
+
+Smoke, fire and spark textures: Kenney Particle Pack (CC0).

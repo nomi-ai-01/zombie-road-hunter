@@ -38,7 +38,7 @@ SH.game = (() => {
     shadowMat = new T.MeshBasicMaterial({ map: glowTexture('rgba(0,0,0,.6)','rgba(0,0,0,0)'), transparent:true, depthWrite:false });
     fxGroup = new T.Group(); scene.add(fxGroup);
     boomMap = new T.TextureLoader().load('ui/explosion.webp', t => { t.encoding = T.sRGBEncoding; t.needsUpdate = true; });
-    SH.sky.init(scene, car.group, lights);
+    SH.sky.init(scene, car.group, lights); SH.fx.init(scene);
     for (const [k, file] of [['pit','pothole'],['oil','oil']]) {
       const map = new T.TextureLoader().load(`ui/${file}.webp`, t => { t.needsUpdate = true; }); map.encoding = T.sRGBEncoding;
       decal[k] = new T.MeshLambertMaterial({ map, transparent:true, depthWrite:false, emissive:k === 'oil' ? 0x14161c : 0x000000 });
@@ -55,9 +55,9 @@ SH.game = (() => {
     const c = ride || SH.CARS[ci];
     car.body.clear(); const built = buildCar(ride || ci, gi, shadow); car.body.add(built.group); car.wheels = built.wheels; car.tpl = built.tpl;
     // nuqsaan dikhane ke liye is gaari ke apne material
-    const own = new Map(); car.paint = [];
-    built.group.traverse(o => { if (!o.isMesh) return; let m = own.get(o.material); if (!m) { m = o.material.clone(); own.set(o.material, m); car.paint.push([m, o.material.color.clone()]); } o.material = m; });
-    car.hurtLook = 0;
+    const own = new Map(); car.paint = []; car.glowList = []; car.lit = false;
+    built.group.traverse(o => { if (!o.isMesh) return; let m = own.get(o.material); if (!m) { m = o.material.clone(); own.set(o.material, m); car.paint.push([m, o.material.color.clone()]); car.glowList.push([m, m.emissive ? m.emissive.clone() : null]); } o.material = m; });
+    car.hurtLook = 0; SH.fx.bind(car.body, built.body, built.tpl, !!c.boat);
     if (!car.blob) { car.blob = new T.Mesh(markerGeo, shadowMat); car.blob.scale.set(3.4, 1, 5); car.blob.position.y = .04; car.group.add(car.blob); }
     // har pahiye ki jagah (suspension ke liye)
     for (const w of car.wheels) w.userData.y0 = w.position.y;
@@ -105,7 +105,7 @@ SH.game = (() => {
     }
     gun.position.set(0, h, gz); group.add(gun);
     const muzzle = new T.Vector3(0, h + gun.userData.size.y * .7, gz - gun.userData.size.z / 2);
-    return { group, wheels, gun, muzzle, tpl, gunZ:gz };
+    return { group, body, wheels, gun, muzzle, tpl, gunZ:gz };
   }
   // is gaari/gun/parts ke liye kaun si files chahiye
   const carAssets = (ci = S.data.car, gi = S.data.gun) => [SH.CARS[ci].id, SH.GUNS[gi].model, ...Object.values(S.data.parts.on).map(id => SH.PARTS.find(p => p.id === id).model)];
@@ -165,10 +165,12 @@ SH.game = (() => {
     let list = pool.get(type); if (!list) pool.set(type, list = []);
     let o = list.pop();
     if (!o) o = factory(type);
+    if (o.userData.lit) light(o, false);
     o.userData.type = type; o.visible = true; o.position.set(0,0,0); o.rotation.set(0,0,0); o.scale.setScalar(1);
     scene.add(o); return o;
   }
-  function release(o) { scene.remove(o); const l = pool.get(o.userData.type); if (l && l.length < 24) l.push(o); }
+  function light(o, on) { o.userData.lit = on; SH.fx.glow(o.userData.glow, on, 0x9a3020); }
+  function release(o) { if (o.userData.restore) { o.userData.restore(); o.userData.restore = null; } scene.remove(o); const l = pool.get(o.userData.type); if (l && l.length < 24) l.push(o); }
   const HEIGHT = { ghost:1.7, zombie:2.3, zombie_green:2.2, zombie_skel:2.3, zombie_skel2:2.3 };
   // parinde paron ki chorai se, ostrich oonchai se
   const RIG = { bird_gull:['span', 3.2, 6], bird_goose:['span', 3.4, 1], ostrich:['skin', 2.8, 1], bird_eagle:['span', 3.8, 1], z_wasp:['skin', 1.8, 1] };
@@ -296,7 +298,7 @@ SH.game = (() => {
     if (FISH[type]) return fish(type);
     if (BEAST[type]) return beast(type);
     if (type === 'ghost' || type.startsWith('zombie')) return A.animated(type, HEIGHT[type], shadow);
-    const spec = { rock:{height:1.7}, wall:{length:3}, roadblock:{length:3.4}, lifebox:{height:1.2}, bullet:{length:1}, debris_nut:{length:.35}, debris_bolt:{length:.45}, debris_plate:{length:.6}, debris_tire:{length:.6}, debris_shell:{height:.26}, k_door:{height:1}, k_bumper:{length:1.7}, x_wreck:{length:3.2}, x_couch:{length:2.7} }[type];
+    const spec = { rock:{height:1.7}, wall:{length:3}, roadblock:{length:3.4}, lifebox:{height:1.2}, bullet:{length:1}, debris_nut:{length:.16}, debris_bolt:{length:.24}, debris_plate:{length:.55}, debris_tire:{length:.6}, debris_shell:{height:.26}, k_door:{height:1}, k_bumper:{length:1.7}, x_wreck:{length:3.2}, x_couch:{length:2.7} }[type];
     if (type.startsWith('ammo:')) {
       const a = SH.AMMO[type.slice(5)], g = new T.Group();
       const m = A.instance(A.template(a.model, a.stand ? { height:a.size } : { length:a.size }));
@@ -320,9 +322,8 @@ SH.game = (() => {
     if (type === 'heap') { const g = new T.Group(); [['y_chunks',.5,-.5,0],['y_chunks',.36,.55,.3],['y_planks',.2,.1,-.45]].forEach(([n,h,x,z], i) => { const m = A.instance(A.template(n, { height:h })); m.traverse(o => { if (o.isMesh) o.material = n === 'y_planks' ? wood : edge; }); m.position.set(x, 0, z); m.rotation.y = i * 2.1; g.add(m); }); return g; }
     if (type.startsWith('crash:')) return crashCar(type.slice(6));
     if (type === 'gun_smoke') {
-      const g = new T.Group(), m = A.instance(A.template('gun_smoke', { height:.6 })); g.add(m);
-      const mat = m.children[0].material.clone(); mat.transparent = true; mat.depthWrite = false; mat.color.set(0x55565c);
-      m.traverse(x => { if (x.isMesh) x.material = mat; }); g.userData.mat = mat; return g;
+      const g = new T.Group(), mat = new T.SpriteMaterial({ map:SH.fx.smokeMap(), color:0x4a4a52, transparent:true, depthWrite:false, rotation:rnd(0, 6) });
+      const m = new T.Sprite(mat); m.scale.set(1.5, 1.5, 1); g.add(m); g.userData.mat = mat; return g;
     }
     if (type === 'coin') { const g = new T.Group(), c = new T.Group(), gold = new T.MeshLambertMaterial({ color:0xffc31f, emissive:0x6a4200 });
       const disc = new T.Mesh(new T.CylinderGeometry(.48,.48,.12,20), gold); disc.rotation.x = Math.PI/2; c.add(disc, new T.Mesh(new T.TorusGeometry(.46,.09,8,24), gold)); c.position.y = .8; g.add(c); return g; }
@@ -454,7 +455,12 @@ SH.game = (() => {
   function crash(h) {
     const through = st.shield > 0 || st.nitro > 0;
     h.hit = true; h.passed = true; h.side = h.x >= car.x ? 1 : -1;
-    h.vx = h.side * (through ? 16 : 7); h.vf = through ? 14 : 7; h.spin = h.side * (through ? 6 : 2.6);
+    h.vx = h.side * (through ? 14 : 6.5); h.vf = through ? 14 : 9; h.spin = h.side * (through ? 6 : 3.4);
+    h.vy = through ? 11 : 7.5; h.hy = 0; h.roll = -h.side * (through ? 9 : 5.5);
+    const body = h.obj.children[0].children[0];
+    if (body && body.userData.size && !h.obj.userData.restore) h.obj.userData.restore = SH.fx.dent(body, body.userData.size, 4, .55);
+    for (const t of ['k_door', 'k_bumper', 'debris_tire', 'debris_plate']) throwPart(t, h.x + rnd(-.6,.6), rnd(.6,1.4), h.z + rnd(-.8,.8), h.side);
+    SH.fx.impact((h.x + car.x) / 2, 1.2, -1.6, 5); events('pop', { x:h.x, y:2.6, z:h.z, text:'CRASH!', big:true });
     if (!through) {
       st.slow = 1.5; ride.vy -= 1.5; ride.vp += 2.2; ride.vr += h.side * 1.2; hurt();
     }
@@ -497,7 +503,7 @@ SH.game = (() => {
     st.river = !!st.cfg.river; W.setRiver(st.river);
     equip(S.data.car, S.data.gun, st.river ? SH.BOAT : null);
     Object.assign(st, { running:true, over:false, result:null, score:0, lives:stats(c).lives, maxLives:stats(c).lives, kills:0, coinsRun:0, heat:0, hot:false,
-      cool:0, shield:0, armor:S.data.parts.on.bumper ? 1 : 0, smokeT:0, invul:1.5, firing:false, hitsTaken:0, boss:null, bossDone:false, endT:0, nextBossKills:30, areaTimer:75,
+      cool:0, shield:0, armor:S.data.parts.on.bumper ? 1 : 0, hitstop:0, wob:0, smokeT:0, invul:1.5, firing:false, hitsTaken:0, boss:null, bossDone:false, endT:0, nextBossKills:30, areaTimer:75,
       timers:{ fly:1.2, ground:4, rock:4.5, wall:7, box:14 } });
     Object.assign(st, { magnet:0, coinT:3, magT:12, picked:0 });
     park();
@@ -523,7 +529,7 @@ SH.game = (() => {
   function stop() {
     // beech mein chhorne par bhi coins aur best score save hon
     if (st.cfg) { if (st.endless && !st.over && st.score > S.data.best) S.data.best = st.score; S.write(); }
-    st.running = false; st.firing = false; clearAll(); st.boss = null; shieldMesh.visible = false; flash.visible = false; car.body.visible = true; park(); SH.sky.reset(); events('boss', null); events('combo', 0); if (st.river) { st.river = false; W.setRiver(false); if (carAssets().every(n => A.gltfs[n])) { equip(); park(); } } }
+    st.running = false; st.firing = false; SH.fx.clear(); SH.fx.damage(0, 0, 0); SH.fx.glow(car.glowList || [], false); st.hitstop = st.wob = 0; clearAll(); st.boss = null; shieldMesh.visible = false; flash.visible = false; car.body.visible = true; park(); SH.sky.reset(); events('boss', null); events('combo', 0); if (st.river) { st.river = false; W.setRiver(false); if (carAssets().every(n => A.gltfs[n])) { equip(); park(); } } }
 
   // gaari ko sidha aur sarak ke beech mein khara karo (menu ke liye)
   function park() {
@@ -539,6 +545,9 @@ SH.game = (() => {
   function addEnemy(kind, type, o) {
     const e = Object.assign({ kind, obj:make(type), x:0, y:0, z:-70, hp:1, t:rnd(0,9), punch:0, hw:.8, air:false, locked:false, scale:1 }, o);
     e.maxHp = e.hp; e.obj.position.set(e.x, e.y, e.z);
+    // har dushman ke apne material, taake goli lagne par sirf wahi chamke
+    if (!e.obj.userData.glow) { const own = new Map(), list = e.obj.userData.glow = [];
+      e.obj.traverse(o => { if (!o.isMesh || !o.material.emissive) return; let m = own.get(o.material); if (!m) { m = o.material.clone(); own.set(o.material, m); list.push([m, m.emissive.clone()]); } o.material = m; }); }
     if (!e.air && !e.boss) { const s = new T.Mesh(markerGeo, shadowMat); s.scale.set(2,1,2); s.position.set(e.x,.05,e.z); fxGroup.add(s); e.marker = s; }
     else if (!e.boss) { const s = new T.Mesh(markerGeo, shadowMat); s.scale.set(1.6,1,1.6); fxGroup.add(s); e.marker = s; }
     enemies.push(e); return e;
@@ -651,7 +660,8 @@ SH.game = (() => {
   // ---- damage ----
   function sparks(x, y, z, n = 5, power = 7) {
     const kinds = ['debris_nut','debris_bolt','debris_plate'];
-    for (let i = 0; i < n && debris.length < 60; i++) {
+    SH.fx.burst(x, y, z, Math.min(n, 12), power);
+    for (let i = 0; i < Math.ceil(n / 3) && debris.length < 60; i++) {
       const o = make(i === 0 && n > 8 ? 'debris_tire' : kinds[Math.random()*3|0]); o.position.set(x,y,z);
       debris.push({ obj:o, vx:rnd(-power,power)*.7, vy:rnd(1,power), vz:rnd(-power,power)*.5, life:rnd(.35,.7) });
     }
@@ -670,10 +680,12 @@ SH.game = (() => {
     if (e.kind === 'barrel') { explode(e); return; }
     if (e.boss && e.weak > 0) amount *= 3;
     e.hp -= amount; e.punch = .12;
+    events('pop', { x:e.x + rnd(-.4, .4), y:e.y + (e.boss ? 3.5 : 2), z:e.z, text:'-' + Math.round(Math.min(amount, e.hp + amount) * 10) });
+    SH.fx.burst(e.x, e.y + 1, e.z + .5, 4, 6);
     sparks(e.x, e.y + 1, e.z, 2, 4);
     if (e.hp > 0) { SH.audio.sfx('hit'); if (e.boss) events('boss', e); return; }
     e.dead = true; enemies.splice(enemies.indexOf(e), 1); if (e.marker) fxGroup.remove(e.marker);
-    st.score += e.pts;
+    st.score += e.pts; if (e.obj.userData.lit) light(e.obj, false); SH.fx.impact(e.x, e.y + 1, e.z, e.boss ? 8 : 2.6);
     st.combo = st.comboT > 0 ? st.combo + 1 : 1; st.comboT = 3.5; const x2 = st.combo >= 5 ? 2 : 1;
     // level lamba hai, is liye har dushman ke coins thore (mayar wahi)
     st.coinFrac = (st.coinFrac || 0) + e.coin * x2 * (st.endless ? 1 : .35); const got = Math.floor(st.coinFrac); st.coinFrac -= got; if (got) addCoins(got); if (x2 > 1) st.score += e.pts; if (st.combo === 5) SH.audio.sfx('pickup'); events('combo', st.combo);
@@ -699,17 +711,28 @@ SH.game = (() => {
   function hurt() {
     if (!st.running || st.invul > 0 || st.shield > 0 || st.nitro > 0 || st.air > 0 || st.over || st.bossDone) return false;
     st.combo = 0; st.comboT = 0; events('combo', 0);
-    if (st.armor > 0) { st.armor = 0; st.invul = 1.4; SH.audio.sfx('crash'); vibrate(60); events('toast','Steel bumper took the hit!'); sparks(car.x, .8, -1.8, 10, 6); return true; }
-    st.lives--; st.hitsTaken++; st.invul = 1.4; breakPart(st.maxLives - st.lives); SH.audio.sfx('hurt'); vibrate(90); events('hurt'); events('hud');
+    if (st.armor > 0) { st.armor = 0; st.invul = 1.4; jolt(); events('pop', { x:car.x, y:2.6, z:0, text:'BUMPER!', big:true }); SH.audio.sfx('crash'); vibrate(60); events('toast','Steel bumper took the hit!'); sparks(car.x, .8, -1.8, 10, 6); return true; }
+    st.lives--; st.hitsTaken++; st.invul = 1.4; jolt(); events('pop', { x:car.x, y:2.8, z:0, text:'-1 ❤', big:true }); breakPart(st.maxLives - st.lives); SH.audio.sfx('hurt'); vibrate(90); events('hurt'); events('hud');
     sparks(car.x, 1.2, 0, 8, 6);
     if (st.lives <= 0) finish(false);
     return true;
+  }
+  // jhatka: aik lamhe ko waqt thehre, gaari uchhle aur lehraaye
+  function jolt() {
+    st.hitstop = .16; st.wob = .7; ride.vp += rnd(1, 2); ride.vr += rnd(-1.8, 1.8); ride.vy -= 1.6;
+    SH.fx.impact(car.x, 2.2, .6, 4.5);
   }
   // ---- gaari ka nuqsaan: hissa toot kar urta hai, rang kala parta hai, dhuaan nikalta hai ----
   function breakPart(n) {
     const type = ['k_door','k_bumper','debris_tire','debris_plate','debris_plate'][Math.max(0, Math.min(n - 1, 4))];
     const o = make(type), side = Math.random() < .5 ? -1 : 1; o.position.set(car.x + side * .9, 1.2, -.2);
-    debris.push({ obj:o, vx:side * rnd(3,6), vy:rnd(6,9), vz:rnd(2,5), life:1.3 });
+    debris.push({ obj:o, vx:side * rnd(3,6), vy:rnd(6,9), vz:rnd(2,5), life:2.2 });
+    throwPart('debris_tire', car.x - side * .9, .6, .8, -side); throwPart('debris_plate', car.x, 1.6, -.4, side);
+  }
+  function throwPart(type, x, y, z, side) {
+    if (debris.length >= 60) return;
+    const o = make(type); o.position.set(x, y, z);
+    debris.push({ obj:o, vx:side * rnd(2,6), vy:rnd(5,10), vz:rnd(-4,6), life:2 });
   }
   function paint(n) {
     if (car.hurtLook === n) return; car.hurtLook = n;
@@ -811,11 +834,13 @@ SH.game = (() => {
   // ---- update ----
   const aim = new T.Vector3(), dir = new T.Vector3(), Z = new T.Vector3(0,0,-1);
   function update(dt) {
+    if (st.hitstop > 0) { st.hitstop -= dt; dt *= .3; }   // takkar ka lamha aahista
     // asraat hamesha chalte hain
-    for (let i = debris.length - 1; i >= 0; i--) { const d = debris[i]; d.vy -= 22 * dt; const p = d.obj.position; p.x += d.vx*dt; p.y = Math.max(.1, p.y + d.vy*dt); p.z += d.vz*dt; d.obj.rotation.x += 9*dt; d.obj.rotation.y += 7*dt; if ((d.life -= dt) < 0) { release(d.obj); debris.splice(i,1); } }
+    for (let i = debris.length - 1; i >= 0; i--) { const d = debris[i]; d.vy -= 22 * dt; const p = d.obj.position; p.x += d.vx*dt; p.y += d.vy*dt; p.z += d.vz*dt; if (p.y < .1) { p.y = .1; if (d.vy < -2) { d.vy *= -.45; d.vx *= .7; SH.fx.burst(p.x, .15, p.z, 2, 3); } else d.vy = 0; d.vz += ((st.cfg ? st.cfg.speed * .8 : 0) - d.vz) * Math.min(1, dt * 6); } const spinK = p.y > .12 ? 1 : .15; d.obj.rotation.x += 9*dt*spinK; d.obj.rotation.y += 7*dt*spinK; if ((d.life -= dt) < 0) { release(d.obj); debris.splice(i,1); } }
     for (let i = pops.length - 1; i >= 0; i--) { const p = pops[i]; p.t += dt; const k = p.t / .28; p.s.scale.setScalar(p.size * (.5 + k)); p.s.material.opacity = Math.max(0, 1 - k); if (k >= 1) { fxGroup.remove(p.s); p.s.material.dispose(); pops.splice(i,1); } }
     for (let i = dying.length - 1; i >= 0; i--) { const d = dying[i]; d.life -= dt; if (st.cfg && !d.still) d.obj.position.z += st.cfg.speed * dt; const u = d.obj.userData; if (u.mixer) u.mixer.update(dt); if (d.tumble) { d.obj.rotation.x += 10*dt; d.obj.scale.multiplyScalar(Math.max(0, 1 - 2.5*dt)); } if (d.life < 0) { release(d.obj); dying.splice(i,1); } }
     puffTick(dt);
+    SH.fx.tick(dt);
     if (!st.running) return;
 
     st.time += dt;
@@ -846,6 +871,7 @@ SH.game = (() => {
     car.body.rotation.y += (clamp(-vx * .026, -.27, .27) - car.body.rotation.y) * Math.min(1, dt*9);
     car.steer = (car.steer || 0) + (clamp(-want * .06, -.5, .5) - (car.steer || 0)) * Math.min(1, dt*14);
     if (st.skid > 0) car.body.rotation.y = Math.sin(st.skid * 14) * .45 * st.skid;
+    if (st.wob > 0) { st.wob -= dt; car.body.rotation.y = Math.sin(st.wob * 19) * .34 * Math.max(0, st.wob); }
     drive(dt);
     if (st.air > 0) {   // ramp se chhalang
       st.air += dt; const k = st.air / 1.1;
@@ -855,7 +881,9 @@ SH.game = (() => {
     for (const w of car.wheels) { w.rotation.order = 'YXZ'; w.rotation.x -= speed * dt / .55; w.rotation.y = w.position.z < 0 ? car.steer : 0; }
     paint(st.maxLives - st.lives); smoke(dt, st.maxLives - st.lives);
     st.invul -= dt; st.shield -= dt;
-    car.body.visible = st.invul <= 0 || st.shield > 0 || Math.floor(st.invul * 12) % 2 === 0;
+    const lit = st.invul > 0 && st.shield <= 0 && Math.floor(st.invul * 9) % 2 === 1;
+    if (lit !== car.lit) { car.lit = lit; SH.fx.glow(car.glowList, lit, 0x8a1408); }
+    SH.fx.damage(st.lives >= st.maxLives ? 0 : st.lives <= 1 ? 3 : Math.min(2, st.maxLives - st.lives), dt, speed);
     shieldMesh.visible = st.shield > 1.5 || (st.shield > 0 && Math.floor(st.shield * 8) % 2 === 0);
 
     // gun
@@ -928,7 +956,7 @@ SH.game = (() => {
       } else e.z += speed * (e.kind === 'barrel' ? 1 : .92) * dt;
       const p = e.obj.position; p.set(e.x, e.y, e.z);
       if (e.kind === 'bird' && !e.boss) { p.y += Math.sin(e.t*7)*.18; e.obj.rotation.z = Math.sin(e.t*2.5)*.12; e.obj.rotation.x = e.locked ? .4 : .08; }
-      e.punch -= dt; e.obj.scale.setScalar(e.punch > 0 ? 1.12 : 1);
+      e.punch -= dt; e.obj.scale.setScalar(e.punch > 0 ? 1.12 : 1); if (e.punch > 0 !== !!e.obj.userData.lit) light(e.obj, e.punch > 0);
       if (e.marker) e.marker.position.set(e.x, .05, e.z);
       if (!e.boss) {
         if (Math.abs(e.z) < CAR_HL && Math.abs(e.x - car.x) < CAR_HW + e.hw - .2 && e.y < 2.6 && !(st.air > 0 && e.y < 1.2)) {
@@ -1012,10 +1040,16 @@ SH.game = (() => {
         if (hz.hit) {
           hz.hitT += dt; const k = Math.exp(-hz.hitT * 2.2);
           hz.x += hz.vx * k * dt; hz.z -= hz.vf * k * dt; hz.obj.rotation.y += hz.spin * k * dt;
+          hz.vy -= 24 * dt; hz.hy = Math.max(0, hz.hy + hz.vy * dt);
+          if (hz.hy > 0) hz.obj.rotation.z += hz.roll * dt;
+          else {
+            if (hz.vy < -4) { hz.vy *= -.35; hz.roll *= .5; SH.fx.burst(hz.x, .3, hz.z, 10, 7); SH.audio.sfx('crash'); } else hz.vy = 0;
+            const flat = Math.round(hz.obj.rotation.z / 6.2832) * 6.2832; hz.obj.rotation.z += (flat - hz.obj.rotation.z) * Math.min(1, dt * 7);
+          }
           hz.obj.children[0].rotation.z = Math.sin(hz.hitT * 28) * .16 * k;
           if (hz.hitT < .6 && Math.random() < .5) sparks(hz.x, .4, hz.z, 1, 4);
         }
-        hz.obj.position.set(hz.x, 0, hz.z);
+        hz.obj.position.set(hz.x, hz.hy || 0, hz.z);
         (hz.obj.userData.puffs || []).forEach((q, j) => { const a = (performance.now() / 1300 + j / 3) % 1; q.position.set(Math.sin(a * 4 + j) * .25, 1.1 + a * 2.1, -.4); q.scale.setScalar(.8 + a * 1.8); q.userData.mat.opacity = .75 * (1 - a); });
         if (!hz.hit && !st.air && Math.abs(hz.z) < CAR_HL + hz.hl - .2 && Math.abs(hz.x - car.x) < CAR_HW + hz.hw - .2) { crash(hz); if (st.over) return; }
         if (hz.z > 3) hz.passed = true;
