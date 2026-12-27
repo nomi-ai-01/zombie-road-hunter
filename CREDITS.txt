@@ -30,3 +30,5 @@ Village, city, fort and cloud models (CC0): Quaternius
 Smoke, fire and spark textures: Kenney Particle Pack (CC0).
 
 Road textures: ambientCG (CC0): Asphalt010, PavingStones128, Planks021, Ground048, Ground054, Ground033.
+
+Tyre sounds and fanfare: CC0 Public Domain Sounds collection. Horn: made for this game.

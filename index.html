@@ -7,7 +7,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#1a2340">
-<link rel="stylesheet" href="style.css?v=22">
+<link rel="stylesheet" href="style.css?v=23">
 </head>
 <body>
 <div id="stage"></div>
@@ -27,28 +27,30 @@
   <div id="banner" hidden><b></b><small></small></div>
   <div id="speed"><b>0</b><small>km/h</small></div>
   <button id="bAuto" aria-label="Auto fire"><span>AUTO</span><b>ON</b></button>
+  <button id="bHorn" aria-label="Horn">HORN</button>
+  <div id="goal" hidden><small></small><b></b></div>
   <button id="fire">FIRE</button>
 </div>
 <div id="toast"></div>
 <div id="vignette"></div>
 <div id="pops"></div>
 <div id="screen"></div>
-<div id="loading"><h1><img class="logo" src="ui/logo.webp" alt="Sky Hunter Rally"></h1><i class="bar load"><b></b></i><p>Loading…</p></div>
+<div id="loading"><h1><img class="logo" src="ui/logo.webp" alt="Sky Hunter Rally"></h1><i class="bar load"><b></b></i><p>Loading…</p><p id="tip"></p></div>
 
 <script src="lib/three.min.js"></script>
 <script src="lib/GLTFLoader.js"></script>
 <script src="lib/SkeletonUtils.js"></script>
-<script src="js/data.js?v=22"></script>
-<script src="js/save.js?v=22"></script>
-<script src="js/audio.js?v=22"></script>
-<script src="js/assets.js?v=22"></script>
-<script src="js/roads.js?v=22"></script>
-<script src="js/world.js?v=22"></script>
-<script src="js/sky.js?v=22"></script>
-<script src="js/fx.js?v=22"></script>
-<script src="js/game.js?v=22"></script>
-<script src="js/ads.js?v=22"></script>
-<script src="js/ui.js?v=22"></script>
+<script src="js/data.js?v=23"></script>
+<script src="js/save.js?v=23"></script>
+<script src="js/audio.js?v=23"></script>
+<script src="js/assets.js?v=23"></script>
+<script src="js/roads.js?v=23"></script>
+<script src="js/world.js?v=23"></script>
+<script src="js/sky.js?v=23"></script>
+<script src="js/fx.js?v=23"></script>
+<script src="js/game.js?v=23"></script>
+<script src="js/ads.js?v=23"></script>
+<script src="js/ui.js?v=23"></script>
 <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
 </body>
 </html>

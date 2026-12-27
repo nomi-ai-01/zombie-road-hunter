@@ -1,5 +1,5 @@
 // network pehle (nayi update foran mile), internet na ho to cache
-const C = 'shr-v22';
+const C = 'shr-v23';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n !== C).map(n => caches.delete(n)))).then(() => clients.claim())));
 self.addEventListener('fetch', e => {

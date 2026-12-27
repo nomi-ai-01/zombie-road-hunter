@@ -109,7 +109,7 @@ SH.game = (() => {
   }
   // is gaari/gun/parts ke liye kaun si files chahiye
   const carAssets = (ci = S.data.car, gi = S.data.gun) => [SH.CARS[ci].id, SH.GUNS[gi].model, ...Object.values(S.data.parts.on).map(id => SH.PARTS.find(p => p.id === id).model)];
-  const stats = c => ({ handling:c.handling + (S.data.parts.on.tyre === 'racing' ? 2 : 0), lives:c.lives + (S.data.parts.on.tyre === 'truck' ? 1 : 0),
+  const stats = c => ({ handling:(c.handling + (S.data.parts.on.tyre === 'racing' ? 2 : 0)) * (1 + .12 * S.data.up.grip), lives:c.lives + (S.data.parts.on.tyre === 'truck' ? 1 : 0) + S.data.up.armor,
     bonus:c.bonus + (S.data.parts.on.spoiler ? .15 : 0) });
 
   // ---- police driver: khuli gaari mein baitha, band gaari ho to menu mein saath khara ----
@@ -250,7 +250,7 @@ SH.game = (() => {
     if (st.river) return;
     const far = W.kindAt(-86), near = W.kindAt(0);
     if (st.kindFar && far !== st.kindFar && !st.boss) { const o = make('q_gate'); o.position.set(0, -.2, -80); props.push(o); }
-    if (st.kindNear && near !== st.kindNear) { const id = near === 'base' ? 'tooti' : near; events('area', { title:SH.ROADS.find(r => r[0] === id)[1], sub:'Naya ilaqa' }); }
+    if (st.kindNear && near !== st.kindNear) { const id = near === 'base' ? 'tooti' : near; events('area', { title:SH.ROADS.find(r => r[0] === id)[1], sub:'New area' }); }
     st.kindFar = far; st.kindNear = near;
   }
   function roamers(dt, speed) {
@@ -469,7 +469,8 @@ SH.game = (() => {
     if (body && body.userData.size && !h.obj.userData.restore) h.obj.userData.restore = SH.fx.dent(body, body.userData.size, 4, .55);
     for (const t of ['k_door', 'k_bumper', 'debris_tire', 'debris_plate']) throwPart(t, h.x + rnd(-.6,.6), rnd(.6,1.4), h.z + rnd(-.8,.8), h.side);
     SH.fx.impact((h.x + car.x) / 2, 1.2, -1.6, 5); events('pop', { x:h.x, y:2.6, z:h.z, text:'CRASH!', big:true });
-    if (!through) {
+    if (!through && st.ram > 0) { st.ram--; events('toast', 'Ram bumper! ' + st.ram + ' left'); jolt(); }
+    else if (!through) {
       st.slow = 1.5; ride.vy -= 1.5; ride.vp += 2.2; ride.vr += h.side * 1.2; hurt();
     }
     SH.audio.sfx('crash'); SH.audio.sfx('boom'); sparks((h.x + car.x) / 2, 1, -1.6, 16, 9); events('quake', through ? .5 : 1); vibrate(160);
@@ -511,7 +512,7 @@ SH.game = (() => {
     st.river = !!st.cfg.river; W.setRiver(st.river); W.setRoute(endless ? 1 : level); st.kindNear = st.kindFar = null;
     equip(S.data.car, S.data.gun, st.river ? SH.BOAT : null);
     Object.assign(st, { running:true, over:false, result:null, score:0, lives:stats(c).lives, maxLives:stats(c).lives, kills:0, coinsRun:0, heat:0, hot:false,
-      cool:0, shield:0, armor:S.data.parts.on.bumper ? 1 : 0, hitstop:0, wob:0, dustT:0, smokeT:0, invul:1.5, firing:false, hitsTaken:0, boss:null, bossDone:false, endT:0, nextBossKills:30, areaTimer:75,
+      cool:0, shield:0, armor:S.data.parts.on.bumper ? 1 : 0, hitstop:0, wob:0, dustT:0, ram:S.data.up.ram, hornT:0, birds:0, bestCombo:0, goal:endless ? null : SH.objective(level), smokeT:0, invul:1.5, firing:false, hitsTaken:0, boss:null, bossDone:false, endT:0, nextBossKills:30, areaTimer:75,
       timers:{ fly:1.2, ground:4, rock:4.5, wall:7, box:14 } });
     Object.assign(st, { magnet:0, coinT:3, magT:12, picked:0 });
     park();
@@ -695,7 +696,7 @@ SH.game = (() => {
     if (e.hp > 0) { SH.audio.sfx('hit'); if (e.boss) events('boss', e); return; }
     e.dead = true; enemies.splice(enemies.indexOf(e), 1); if (e.marker) fxGroup.remove(e.marker);
     st.score += e.pts; if (e.obj.userData.lit) light(e.obj, false); SH.fx.impact(e.x, e.y + 1, e.z, e.boss ? 8 : 2.6);
-    st.combo = st.comboT > 0 ? st.combo + 1 : 1; st.comboT = 3.5; const x2 = st.combo >= 5 ? 2 : 1;
+    st.combo = st.comboT > 0 ? st.combo + 1 : 1; st.bestCombo = Math.max(st.bestCombo, st.combo); if (e.kind === 'bird') st.birds++; events('hud'); st.comboT = 3.5; const x2 = st.combo >= 5 ? 2 : 1;
     // level lamba hai, is liye har dushman ke coins thore (mayar wahi)
     st.coinFrac = (st.coinFrac || 0) + e.coin * x2 * (st.endless ? 1 : .35); const got = Math.floor(st.coinFrac); st.coinFrac -= got; if (got) addCoins(got); if (x2 > 1) st.score += e.pts; if (st.combo === 5) SH.audio.sfx('pickup'); events('combo', st.combo);
     sparks(e.x, e.y + 1, e.z, e.boss ? 24 : 7, e.boss ? 13 : 7); boomAt(e.x, e.y + 1, e.z, e.boss ? 9 : 2.6);
@@ -761,6 +762,14 @@ SH.game = (() => {
       if (k >= 1) { release(p.obj); puffs.splice(i,1); }
     }
   }
+  const goalValue = () => !st.goal ? 0 : ({ kills:st.kills, birds:st.birds, coins:st.picked, combo:st.bestCombo })[st.goal.type];
+  // horn: aage wali gaari raasta chhor deti hai
+  function horn() {
+    if (!st.running || st.hornT > 0) return false;
+    st.hornT = 2.5; SH.audio.sfx('horn'); events('pop', { x:car.x, y:3, z:-1, text:'BEEP!' });
+    for (const h of hazards) if (h.kind === 'car' && !h.hit && h.z < -2 && h.z > -50 && Math.abs(h.x - car.x) < 2.6) h.dodge = h.x >= car.x ? (h.x > 2 ? -1 : 1) : (h.x < -2 ? 1 : -1);
+    return true;
+  }
   function finish(win) {
     if (st.over) return;
     st.over = true; st.running = false; st.firing = false; flash.visible = false; car.body.visible = true; shieldMesh.visible = false;
@@ -772,6 +781,7 @@ SH.game = (() => {
       res.coins += addCoins(80 + st.level * 6);
       res.goals = [['Level clear', true], ['Max 4 hits', st.hitsTaken <= 4], [`Road coins ${Math.min(st.picked, 15)}/15`, st.picked >= 15]];
       res.stars = res.goals.filter(x => x[1]).length;
+      if (st.goal) { const met = goalValue() >= st.goal.n; res.mission = [st.goal.text, met, st.goal.reward]; if (met) res.coins += addCoins(st.goal.reward); }
       if (st.from > 0) res.stars = Math.min(2, res.stars);
       S.data.stars[st.level] = Math.max(S.data.stars[st.level] || 0, res.stars);
       S.data.unlocked = Math.max(S.data.unlocked, Math.min(SH.CONFIG.LEVELS, st.level + 1));
@@ -1052,6 +1062,7 @@ SH.game = (() => {
         continue;
       }
       if (hz.kind === 'car') {
+        if (hz.dodge && !hz.hit) { hz.x = clamp(hz.x + hz.dodge * dt * 7, -4.3, 4.3); hz.obj.position.x = hz.x; }
         if (hz.own || hz.behind) for (const w of hz.obj.userData.wheels) w.rotation.x -= (hz.behind ? speed + 14 : hz.own) * dt / .55;
         if (hz.hit) {
           hz.hitT += dt; const k = Math.exp(-hz.hitT * 2.2);
@@ -1082,14 +1093,14 @@ SH.game = (() => {
     }
 
     // sarak par coins aur magnet
-    st.magnet -= dt; st.coinT -= dt; st.magT -= dt;
+    st.magnet -= dt; st.coinT -= dt; st.magT -= dt; st.hornT -= dt;
     const drop = (type, x, z) => { const o = make(type); o.position.set(x, 0, z); pickups.push({ obj:o, x, z, type }); };
     if (!st.bossDone && st.coinT <= 0) { st.coinT = rnd(4, 6); const x = (openLane() ?? 0); for (let i = 0; i < 6; i++) drop('coin', x, -72 - i * 3); }
     if (!st.bossDone && st.magT <= 0) { st.magT = rnd(20, 28); drop('magnet', openLane() ?? 0, -96); }
     // boxes
     for (const k of [...pickups]) {
       k.z += speed * dt; k.obj.position.z = k.z; k.obj.children[0].rotation.y += dt * 2.5;
-      if (k.type === 'coin' && st.magnet > 0 && k.z > -18) { k.x += (car.x - k.x) * Math.min(1, dt * 9); k.z += (0 - k.z) * Math.min(1, dt * 5); }
+      if (k.type === 'coin' && (st.magnet > 0 && k.z > -18 || S.data.up.magnet && k.z > -4 - 3 * S.data.up.magnet && Math.abs(k.x - car.x) < 1 + S.data.up.magnet)) { k.x += (car.x - k.x) * Math.min(1, dt * 9); k.z += (0 - k.z) * Math.min(1, dt * 5); }
       k.obj.position.x = k.x;
       const got = Math.abs(k.z) < CAR_HL + .5 && Math.abs(k.x - car.x) < CAR_HW + .7;
       if (got && k.type === 'coin') { st.picked++; addCoins(2); SH.audio.sfx('click'); events('hud'); }
@@ -1177,7 +1188,7 @@ SH.game = (() => {
     h.marker = new T.Mesh(markerGeo, markerMat); h.marker.scale.set(3,1,3); h.marker.position.set(x,.06,h.z); fxGroup.add(h.marker);
   }
 
-  return { init, warm, revive, REVIVE, buildCar, carAssets, stats, officerTick, setShadows, equip, assetsFor, start, stop, update, steerBy, usePower, state:st, car,
+  return { init, warm, revive, REVIVE, buildCar, carAssets, stats, horn, goalValue, officerTick, setShadows, equip, assetsFor, start, stop, update, steerBy, usePower, state:st, car,
     set firing(v) { st.firing = v && st.running; },
     set targetX(v) { car.tx = clamp(v, -LIMIT, LIMIT); },
     get lists() { return { enemies, hazards, bullets, pickups, debris }; },

@@ -1,7 +1,7 @@
 'use strict';
 SH.save = (() => {
   const fresh = () => ({ coins:0, car:0, cars:[0], gun:0, guns:null, parts:null, pw:[2,2,2,2], auto:true, daily:null, unlocked:1, stars:{}, best:0,
-    tut:false, paint:0, paints:[0], skin:0, skins:[0], lv:{}, sens:1, way:'safar', cam:'normal', music:true, sfx:true, vib:true, quality:'auto', mis:null });
+    tut:false, paint:0, paints:[0], skin:0, skins:[0], lv:{}, sens:1, way:'safar', cam:'normal', up:{}, music:true, sfx:true, vib:true, quality:'auto', mis:null });
   let d = fresh();
   const int = (v, lo, hi, def) => Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.floor(v))) : def;
   try {
@@ -30,6 +30,7 @@ SH.save = (() => {
   if (!SH.ROADS.some(r => r[0] === d.way)) d.way = 'safar';
   if (!['near','normal','far'].includes(d.cam)) d.cam = 'normal';
   delete d.road; delete d.roads;
+  { const u = d.up && typeof d.up === 'object' ? d.up : {}; d.up = {}; for (const x of SH.UPGRADES) d.up[x.id] = int(u[x.id], 0, x.price.length, 0); }
   d.lv = d.lv && typeof d.lv === 'object' ? d.lv : {};
   d.sens = [.7,1,1.4].includes(d.sens) ? d.sens : 1;
   d.auto = d.auto !== false;

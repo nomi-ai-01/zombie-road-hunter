@@ -63,7 +63,19 @@ SH.CARS.push(
   { id:'kc_tank2', name:'Desert Tank', price:5200, yaw:-Math.PI/2, len:4, tracks:true, lives:10, handling:8.5, bonus:.35, dmg:.75 },
   { id:'kc_tank3', name:'Old Sherman', price:6200, yaw:-Math.PI/2, len:3.9, tracks:true, lives:10, handling:9, bonus:.45, dmg:.85 },
   { id:'kc_tank4', name:'Mega Cannon', price:8000, yaw:-Math.PI/2, len:4.1, tracks:true, lives:11, handling:8, bonus:.5, dmg:1.1 });
-SH.ROADS = [['safar','Safar','Naye naye ilaqe'], ['tooti','Tooti sarak','Gaddhe aur malba'], ['pakki','Highway','Saaf pakki sarak'], ['mitti','Kachi sarak','Ret, mitti, barf'], ['ghati','Pahari ghati','Unchi chattanein'], ['pul','Lakri ka pul','Pani ke upar'], ['patthar','Qila','Pathar ki sarak']];
+SH.ROADS = [['safar','Journey','New areas as you drive'], ['tooti','Broken road','Potholes and rubble'], ['pakki','Highway','Smooth asphalt'], ['mitti','Dirt track','Sand, mud and snow'], ['ghati','Canyon','Towering cliffs'], ['pul','Wooden bridge','Over the water'], ['patthar','Castle road','Cobblestones']];
+// pakki tarmeem: coins se, har aik ke 3 darje
+SH.UPGRADES = [
+  { id:'armor',  name:'Armor',      info:'+1 life per level',                 price:[600, 1200, 2400] },
+  { id:'ram',    name:'Ram Bumper', info:'Smash 1 car per level, no damage',  price:[500, 1000, 2000] },
+  { id:'grip',   name:'Steering',   info:'Sharper turns per level',           price:[300, 600, 1200] },
+  { id:'magnet', name:'Coin Magnet',info:'Pulls in nearby coins',             price:[400, 800, 1600] } ];
+// har level ka apna mission
+SH.objective = n => {
+  const k = (n - 1) % 4, reward = 100 + n * 10;
+  const [type, goal, text] = [['kills', 80 + n * 6, 'Destroy {n} enemies'], ['birds', 15 + n, 'Shoot down {n} birds'], ['coins', 20 + n, 'Collect {n} road coins'], ['combo', 8 + (n >> 2), 'Reach a x{n} combo']][k];
+  return { type, n:goal, reward, text:text.replace('{n}', goal), short:['Enemies', 'Birds', 'Coins', 'Combo'][k] };
+};
 SH.PAINTS = [['Original',0xffffff,0],['Ruby',0xff5a4a,200],['Emerald',0x55e07a,200],['Ocean',0x5aa8ff,200],['Gold',0xffc83a,500],['Shadow',0x555566,500],['Candy',0xff77d0,350]];
 SH.SKINS = [['Original',0xffffff,0,0],['Gold',0xffc022,0x553300,600],['Neon',0x33ffcc,0x006655,450],['Lava',0xff4422,0x661100,450],['Ice',0x99ddff,0x113355,450],['Carbon',0x333344,0,300]];
 // darya wale level ki sawari (garage ki gaari ki jagah)

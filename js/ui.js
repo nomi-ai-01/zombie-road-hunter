@@ -88,7 +88,7 @@
     if (quake.t > 0 && quake.power * quake.t / quake.len > power) return;
     quake.power = power; quake.len = quake.t = .25 + power * .55;
   }
-  function calm() { $('banner').hidden = true; $('pops').textContent = ''; $('combo').hidden = true; alertBox.hidden = true; quake.t = 0; hud.classList.remove('danger'); }
+  function calm() { state.intro = 0; $('banner').hidden = true; $('pops').textContent = ''; $('combo').hidden = true; alertBox.hidden = true; quake.t = 0; hud.classList.remove('danger'); }
   function show(view, html, dim, actions = {}) {
     state.view = view; state.actions = actions;
     screen.className = (dim ? 'dim ' : '') + 'v-' + view; screen.innerHTML = html; screen.scrollTop = 0;
@@ -105,10 +105,11 @@
   const common = { home:() => home(), levels:() => levels(), garage:() => garage(), missions:() => missions(), settings:() => settings(), help:() => help(), credits:() => credits(), roads:() => roads(), roadsback:() => state.roadsFrom === 'settings' ? settings() : home() };
 
   // ---- loading ----
+  const TIPS = ['Press HORN and traffic moves aside.', 'Green boxes give a life back.', 'Shoot barrels to blow up nearby enemies.', 'Upgrade Armor in the Garage for more lives.', 'Finish the level mission for bonus coins.', 'A x5 combo doubles your coins.', 'Watch for the red alert and steer away.', 'Short bursts keep your gun from overheating.'];
   async function loading(names, label) {
     const el = $('loading'); let shown = false;
     const timer = setTimeout(() => { shown = true; el.hidden = false; }, 150);
-    el.querySelector('p').textContent = label;
+    el.querySelector('p').textContent = label; $('tip').textContent = 'TIP: ' + TIPS[Math.random() * TIPS.length | 0];
     try { await A.need(names, p => { el.querySelector('b').style.width = Math.round(p * 100) + '%'; }); clearTimeout(timer); el.hidden = true; return true; }
     catch (e) {
       clearTimeout(timer); el.hidden = false; console.warn(e);
@@ -131,7 +132,7 @@
       <div class="dock">
       ${btn('play', img('play') + (S.data.unlocked > 1 ? `PLAY · LEVEL ${S.data.unlocked}` : 'PLAY'), 'big')}
       <div class="tiles">${tile('levels','map','Levels')}${tile('garage','garage','Garage')}${tile('missions','missions','Missions')}${tile('endless','endless','Endless')}${tile('help','help','Help')}${tile('settings','settings','Settings')}</div>
-      ${btn('roads', 'SARAK: ' + roadName().toUpperCase(), 'alt small')}
+      ${btn('roads', 'ROAD: ' + roadName().toUpperCase(), 'alt small')}
       ${S.data.best ? `<p class="muted">BEST ${S.data.best.toLocaleString('en-US')}</p>` : ''}</div>`, false,
       { play:() => startRun(S.data.unlocked, false), endless:() => startRun(1, true), claim:() => { if (gift) { gift.take(); au.sfx('pickup'); toast(`+${gift.coins} coins`); gift = null; } screen.querySelector('.daily').remove(); screen.querySelector('.wallet').textContent = coins(); } });
     let gift = S.daily();
@@ -149,7 +150,7 @@
     show('levels', `${back()}${wallet()}<h2>LEVELS</h2>${groups}`, true, { go:i => startRun(i, false) });
     screen.querySelector('.levels .now')?.scrollIntoView({ block:'center' });
   }
-  const TABS = [['cars','Cars'],['guns','Guns'],['parts','Parts'],['power','Power-ups'],['skins','Skins']];
+  const TABS = [['cars','Cars'],['guns','Guns'],['parts','Parts'],['up','Upgrades'],['power','Power-ups'],['skins','Skins']];
   function garage(sel) {
     if (state.view !== 'garage') { state.tab = 'cars'; state.garageGun = undefined; state.garagePart = ''; }
     const i = state.garageCar = sel ?? (state.view === 'garage' ? state.garageCar : S.data.car);
@@ -175,6 +176,9 @@
         const have = S.data.parts.own.includes(p.id), on = S.data.parts.on[p.slot] === p.id;
         return `<div class="card item${on ? ' on' : ''}"><div class="line"><span class="pic">${thumb(p.model)}</span><div class="info"><span class="name"><b>${p.name}</b><span class="muted">${p.info}</span></span>${on ? btn('part:' + k,'Remove','small alt') : have ? btn('part:' + k,'Fit','small') : btn('part:' + k, `Buy · ${p.price}`, 'small', S.data.coins < p.price)}</div></div></div>`;
       }).join('');
+    } else if (tab === 'up') {
+      body = SH.UPGRADES.map((u, k) => { const n = S.data.up[u.id], pic = [img('shield', 'thumb'), thumb('k_bumper'), thumb('k_whl_racing'), img('coin', 'thumb')][k];
+        return `<div class="card item${n ? ' on' : ''}"><div class="line"><span class="pic">${pic}</span><div class="info"><span class="name"><b>${u.name}</b><span class="muted">${u.info}</span></span><span class="pips">${u.price.map((x, j) => `<i class="${j < n ? 'full' : ''}"></i>`).join('')}</span>${n >= u.price.length ? '<span class="muted">MAX</span>' : btn('boost:' + k, `Buy · ${u.price[n]}`, 'small', S.data.coins < u.price[n])}</div></div></div>`; }).join('');
     } else if (tab === 'skins') {
       const row = (title, list, one, many, col) => `<div class="muted">${title}</div>` + list.map((x, k) => `<div class="card item"><div class="line"><span style="width:34px;height:34px;border-radius:50%;border:2px solid #fff;background:#${x[1].toString(16).padStart(6,'0')}"></span><b style="flex:1">${x[0]}</b>${S.data[one] === k ? btn('none','Using','small',true) : S.data[many].includes(k) ? btn(one + ':' + k,'Use','small alt') : btn(one + ':' + k, `Buy · ${x[col]}`, 'small', S.data.coins < x[col])}</div></div>`).join('');
       body = row('Car colors', SH.PAINTS, 'paint', 'paints', 2) + row('Gun skins', SH.SKINS, 'skin', 'skins', 3);
@@ -192,6 +196,7 @@
       up:k => { const n = S.data.lv[k] || 0; if (n < 3 && pay(200 * (n + 1))) { S.data.lv[k] = n + 1; S.write(); } garage(i); },
       paint:k => { if (S.data.paints.includes(k) || pay(SH.PAINTS[k][2])) { if (!S.data.paints.includes(k)) S.data.paints.push(k); S.data.paint = k; S.write(); } garage(i); },
       skin:k => { if (S.data.skins.includes(k) || pay(SH.SKINS[k][3])) { if (!S.data.skins.includes(k)) S.data.skins.push(k); S.data.skin = k; S.write(); } garage(i); },
+      boost:k => { const u = SH.UPGRADES[k], n = S.data.up[u.id]; if (n < u.price.length && pay(u.price[n])) { S.data.up[u.id] = n + 1; S.write(); } garage(i); },
       part:k => {
         const p = SH.PARTS[k], P = S.data.parts;
         if (P.on[p.slot] === p.id) delete P.on[p.slot];
@@ -218,8 +223,8 @@
   function roads() {
     if (!['roads'].includes(state.view)) state.roadsFrom = state.view;
     const top = screen.scrollTop, same = state.view === 'roads';
-    show('roads', `<div class="mid"><h2>SARAK CHUNO</h2><div class="rgrid">${SH.ROADS.map(([id, name, note], k) =>
-      `<button class="rcard${S.data.way === id ? ' on' : ''}" data-a="pick:${k}"><img src="ui/road_${id}.webp" alt=""><b>${name}</b><small>${S.data.way === id ? '✓ CHUNI HUI' : note}</small></button>`).join('')}</div>
+    show('roads', `<div class="mid"><h2>CHOOSE ROAD</h2><div class="rgrid">${SH.ROADS.map(([id, name, note], k) =>
+      `<button class="rcard${S.data.way === id ? ' on' : ''}" data-a="pick:${k}"><img src="ui/road_${id}.webp" alt=""><b>${name}</b><small>${S.data.way === id ? '✓ SELECTED' : note}</small></button>`).join('')}</div>
       ${btn('roadsback','Back')}</div>`, true,
       { pick:k => { S.data.way = SH.ROADS[k][0]; S.write(); W.setWay(S.data.way); roads(); } });
     if (same) screen.scrollTop = top;
@@ -229,7 +234,7 @@
     const d = S.data, back = () => state.settingsFrom === 'pause' ? pause() : home();
     const line = (label, a, val) => `<div class="line"><span>${label}</span>${btn(a, val, 'small alt')}</div>`;
     show('settings', `<div class="mid"><h2>SETTINGS</h2><div class="card">
-      ${line('Sarak','roads', roadName())}${line('Camera','cam', {near:'Qareeb',normal:'Normal',far:'Door'}[d.cam])}${line('Music','music', d.music ? 'On' : 'Off')}${line('Sound effects','sfx', d.sfx ? 'On' : 'Off')}${line('Vibration','vib', d.vib ? 'On' : 'Off')}
+      ${line('Road','roads', roadName())}${line('Camera','cam', {near:'Near',normal:'Normal',far:'Far'}[d.cam])}${line('Music','music', d.music ? 'On' : 'Off')}${line('Sound effects','sfx', d.sfx ? 'On' : 'Off')}${line('Vibration','vib', d.vib ? 'On' : 'Off')}
       ${line('Steering','sens', {0.7:'Slow',1:'Normal',1.4:'Fast'}[d.sens])}${line('Graphics','quality', {auto:'Auto',high:'High',low:'Low'}[d.quality])}</div>
       <div class="row">${btn('credits','Credits','alt small')}${state.settingsFrom === 'pause' ? '' : btn('reset', state.confirmReset ? 'Tap again to erase' : 'Reset progress','alt small')}</div>
       ${btn('back','Back')}</div>`, true, {
@@ -265,6 +270,7 @@
       <p>⚡ Power buttons: keys 1–4</p>
       <p>🟩 Green box: +1 life</p>
       <p>⚠ Red alert: move away</p>
+      <p>📣 <b>HORN</b> / H: move traffic aside</p>
       <p>🎯 Barrels explode, ramps jump</p></div>
       ${btn('ok', start ? 'START' : 'OK')}</div>`, true,
       { ok:() => { if (start) { S.data.tut = true; S.write(); resume(); } else home(); } });
@@ -281,7 +287,11 @@
     show('play', '', false);
     G.start(level, endless, from); G.warm(() => R.compile(scene, camera));
     if (!S.data.tut) { G.pause(true); help(true); hud.hidden = true; }
-    else { banner(endless ? 'ENDLESS' : `LEVEL ${level}`, endless ? 'SURVIVE!' : from ? 'CHECKPOINT ' + from : SH.AREAS[SH.level(level).area].name); }
+    else {
+      const goal = !endless && SH.objective(level);
+      state.intro = INTRO;
+      banner(endless ? 'ENDLESS' : `LEVEL ${level}`, goal ? `Mission: ${goal.text}  +${goal.reward}` : 'Survive as long as you can', () => banner('GO!', from ? 'From checkpoint' : SH.AREAS[goal ? SH.level(level).area : 0].name, null, 'go'));
+    }
   }
   function pause() {
     if (!['play','settings','credits','roads'].includes(state.view) || G.state.over) return;
@@ -291,6 +301,12 @@
   }
   function resume() { show('play', '', false); G.pause(false); au.unlock(); }
 
+  // jeet par 3D kaghaz ki barsat
+  function confetti() {
+    const box = document.createElement('div'); box.className = 'confetti';
+    box.innerHTML = Array.from({ length:70 }, (_, i) => `<i style="left:${Math.random() * 100}%;background:${['#ffd23f','#ff5a4a','#55e07a','#5aa8ff','#ff77d0','#fff'][i % 6]};animation-delay:${(Math.random() * 1.6).toFixed(2)}s;animation-duration:${(2.2 + Math.random() * 1.8).toFixed(2)}s"></i>`).join('');
+    screen.append(box); setTimeout(() => box.remove(), 6000);
+  }
   function end(r) {
     setFire(false);
     setTimeout(() => {
@@ -304,18 +320,20 @@
       else if (!r.win) { head = `${banner('gameover','Game over')}<p>LEVEL ${r.level}</p>`; main = r.from ? btn('cp', img('play') + `FROM ${r.from * 100}%`,'big') + btn('retry','RESTART','alt') : btn('retry', img('play') + 'TRY AGAIN','big'); }
       else if (r.level >= SH.CONFIG.LEVELS) { head = `<h2>YOU WIN!</h2>${stars(r.stars)}`; main = btn('endless', img('play') + 'Endless mode','big'); }
       else { head = `${banner('levelclear',`Level ${r.level} clear`)}<p>Level ${r.level}</p>${stars(r.stars)}`; main = btn('next', img('play') + 'Next level','big'); }
+      const mission = r.mission ? `<div class="card mission ${r.mission[1] ? 'done' : ''}"><small>MISSION ${r.mission[1] ? 'COMPLETE' : 'FAILED'}</small><b>${r.mission[0]}</b>${r.mission[1] ? `<span>+${r.mission[2]}</span>` : ''}</div>` : '';
       const revive = !r.win && !G.state.revived ? btn('revive', `REVIVE · ${G.REVIVE}`, 'alt', S.data.coins < G.REVIVE) : '';
-      show(r.win ? 'complete' : 'over', `${wallet()}<div class="mid end">${head}${stats}${r.goals ? `<p class="muted">${r.goals.map(x => (x[1] ? '★ ' : '☆ ') + x[0]).join(' · ')}</p>` : ''}${revive}${main}
+      show(r.win ? 'complete' : 'over', `${wallet()}<div class="mid end">${head}${stats}${mission}${r.goals ? `<p class="muted">${r.goals.map(x => (x[1] ? '★ ' : '☆ ') + x[0]).join(' · ')}</p>` : ''}${revive}${main}
         <div class="tiles">${tile('garage','garage','Garage')}${r.win ? tile('retry','play','Replay') : tile('levels','map','Levels')}${tile('home','home','Menu')}</div></div>`, true, {
         retry:() => startRun(r.level, r.endless), cp:() => startRun(r.level, false, r.from), next:() => startRun(r.level + 1, false), endless:() => startRun(1, true),
         revive:() => { if (G.revive()) { show('play', '', false); au.unlock(); toast('Keep going!'); } },
         garage:() => { G.stop(); calm(); garage(S.data.car); }, levels:() => { G.stop(); calm(); levels(); }, home:() => home() });
+      if (r.win) { au.sfx('fanfare'); confetti(); }
     }, 700);
   }
 
   // ---- HUD ----
   const hudCache = {};
-  const set = (id, v, prop = 'textContent') => { if (hudCache[id + prop] !== v) { hudCache[id + prop] = v; const el = $(id); if (prop === 'width') el.style.width = v; else el[prop] = v; } };
+  const set = (id, v, prop = 'textContent') => { if (hudCache[id + prop] !== v) { hudCache[id + prop] = v; const el = id === 'goalT' ? document.querySelector('#goal b') : $(id); if (prop === 'width') el.style.width = v; else el[prop] = v; } };
   function drawHud() {
     const s = G.state; if (!s.cfg) return;
     const way = Math.min(100, Math.floor(100 * (s.dist || 0) / s.cfg.len));
@@ -324,13 +342,15 @@
     set('hScore', s.score.toLocaleString('en-US'));
     set('hLives', hearts(Math.max(0, s.lives), Math.max(0, s.maxLives - s.lives)), 'innerHTML');
     set('hCoins', coins());
+    { const g = $('goal'), o = s.goal; g.hidden = !o;
+      if (o) { const v = Math.min(o.n, G.goalValue()); set('goalT', `${o.short} ${v}/${o.n}`); g.classList.toggle('done', v >= o.n); } }
     hud.classList.toggle('danger', s.lives === 1 && s.running);
     powerButtons.forEach((b, i) => { const h = `<img src="ui/${ICONS[i]}.webp" alt=""><span>${SH.POWERS[i].name}</span><b>${S.data.pw[i]}</b>`; if (b.innerHTML !== h) b.innerHTML = h; b.classList.toggle('empty', !S.data.pw[i]); });
   }
   const heatBar = document.querySelector('#heat b'), heatBox = $('heat');
-  function banner(title, sub) {
-    const el = $('banner'); el.querySelector('b').textContent = title; el.querySelector('small').textContent = sub;
-    el.hidden = false; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; el.onanimationend = () => { el.hidden = true; };
+  function banner(title, sub, then, cls = '') {
+    const el = $('banner'); el.className = cls; el.querySelector('b').textContent = title; el.querySelector('small').textContent = sub;
+    el.hidden = false; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; el.onanimationend = () => { el.hidden = true; if (then) then(); };
   }
   const popV = new THREE.Vector3();
   function popText(d) {
@@ -358,6 +378,8 @@
   G.init(scene, events, [hemi, sun]);
 
   // ---- input ----
+  document.querySelector('#goal small').textContent = 'MISSION';
+  $('bHorn').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); au.unlock(); G.horn(); });
   const autoBtn = $('bAuto'), showAuto = () => { autoBtn.classList.toggle('on', S.data.auto); autoBtn.querySelector('b').textContent = S.data.auto ? 'ON' : 'OFF'; };
   autoBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); au.unlock(); au.sfx('click'); S.data.auto = !S.data.auto; S.write(); showAuto(); });
   showAuto();
@@ -384,6 +406,7 @@
     au.unlock();
     if (e.repeat) return;
     keys.add(e.code);
+    if (e.code === 'KeyH') { if (state.view === 'play') G.horn(); return; }
     if (e.code === 'Escape' || e.code === 'KeyP') { if (state.view === 'play') pause(); else if (state.view === 'pause') resume(); return; }
     if (state.view !== 'play') return;
     if (e.code === 'Space') setFire(true);
@@ -415,6 +438,7 @@
   }
 
   // ---- main loop ----
+  const INTRO = 2.4;
   const look = new T.Vector3(), fps = { n:0, t:0 };
   let last = 0, clock = 0;
   function frame(ms) {
@@ -439,11 +463,18 @@
       G.update(dt);
     }
     const playing = ['play','pause','over','complete'].includes(state.view) || (state.view === 'help' && G.state.cfg) || state.settingsFrom === 'pause' && ['settings','credits','roads'].includes(state.view);
+    { const run = state.view === 'play' && G.state.running && !state.adPaused, kind = run ? W.kindAt(0) : '';
+      au.tyre(!run ? '' : G.state.river ? 'water' : kind === 'pul' ? 'wood' : kind === 'pakki' ? 'road' : 'gravel', run ? (kind === 'patthar' ? 1.35 : kind === 'base' ? 1.1 : 1) * (.7 + G.state.cfg.speed / 55) : 0); }
     if (state.view !== 'pause') G.officerTick(dt, !!playing);
     if (playing) {
       const cx = G.car.x * .6;
       const [cy, cz] = { near:[4.3, 7.6], normal:[4.9, 8.8], far:[6.2, 11] }[S.data.cam];
       camera.position.set(cx, cy, cz); look.set(cx * .8, 1.15, -9);
+      if (state.view === 'complete') { const a = Math.sin(clock * .45) * 1.15; camera.position.set(G.car.x + Math.sin(a) * 7.5, 3.1, Math.cos(a) * 7.5); look.set(G.car.x, .9, -.5); }
+      else if (state.intro > 0 && state.view === 'play') {
+        state.intro -= dt; const k = Math.max(0, state.intro / INTRO), e = k * k * (3 - 2 * k), a = 1.35 * e;
+        camera.position.set(cx + Math.sin(a) * (cz - 2.3 * e), cy - 2.4 * e, Math.cos(a) * (cz - 2.3 * e)); look.set(cx * .8 * (1 - e) + G.car.x * e, 1.15 - .2 * e, -9 * (1 - e));
+      }
       if (state.shake > 0) { state.shake -= dt; camera.position.x += (Math.random() - .5) * state.shake; camera.position.y += (Math.random() - .5) * state.shake; }
     } else { const a = Math.sin(clock * .25) * .12 + .6; camera.position.set(Math.sin(a) * 7.8, 3.5, Math.cos(a) * 7.8); look.set(0, 1.05, 0); }
     // menu mein gaari ko buttons se bachane ke liye tasveer upar (ya landscape mein baayen) khiskao
