@@ -1,6 +1,6 @@
 // sarak ki alag alag qisme: asli CC0 textures (ambientCG) aur 3D models se
 SH.roads = (() => {
-  const T = THREE, A = SH.assets, L = 14.4, SEG = 8;   // har SEG hisson ke baad nayi qisam
+  const T = THREE, A = SH.assets, L = 14.4, SEG = 80;   // aik ilaqa taqreeban aik minute (80 x 14.4 m)
   const SEQ = [
     ['tooti', 'mitti', 'ghati', 'pakki', 'pul', 'patthar'],
     ['tooti', 'pul', 'mitti', 'patthar', 'ghati', 'pakki'],

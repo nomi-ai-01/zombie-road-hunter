@@ -319,3 +319,25 @@ h2{font-size:38px;letter-spacing:3px;color:#ffd23f;-webkit-text-stroke:6px #3a16
 #pops span{position:absolute;transform:translate(-50%,-50%);font:900 20px/1 var(--f,system-ui),sans-serif;color:#ffe14d;text-shadow:0 2px 0 #5a2400,0 0 6px #0008;white-space:nowrap;animation:popup .7s ease-out forwards}
 #pops span.big{font-size:34px;color:#ff4a3a;text-shadow:0 3px 0 #3a0000,0 0 10px #000a;animation-duration:1s}
 @keyframes popup{0%{opacity:0;scale:.5}15%{opacity:1;scale:1.35}30%{scale:1}100%{opacity:0;translate:0 -46px}}
+
+/* sarak chunne ke cards */
+.rgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;width:100%;max-width:380px}
+.rcard{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px;background:#101a33e6;border:3px solid #ffffff30;border-radius:14px;color:#fff;font:inherit;min-width:0}
+.rcard:first-child{grid-column:1/-1}
+.rcard img{width:100%;aspect-ratio:10/7;object-fit:cover;border-radius:8px;pointer-events:none}
+.rcard:first-child img{aspect-ratio:10/4}
+.rcard b{font-size:14px}.rcard small{font-size:11px;opacity:.8}
+.rcard.on{border-color:#6be36b;box-shadow:0 0 14px #6be36b88}.rcard.on small{color:#8cff8c;opacity:1}
+@media (orientation:landscape){.rgrid{grid-template-columns:repeat(4,1fr);max-width:720px}.rcard:first-child{grid-column:auto}.rcard:first-child img{aspect-ratio:10/7}}
+/* naye ilaqe ka banner */
+#banner{position:absolute;left:0;right:0;top:30%;display:flex;flex-direction:column;align-items:center;padding:8px 0;pointer-events:none;background:linear-gradient(90deg,transparent,#101a33d9 25% 75%,transparent);animation:banner 2.4s ease forwards}
+#banner[hidden]{display:none}
+#banner b{font-size:30px;color:#ffd23f;text-shadow:0 3px 0 #5a2400;letter-spacing:2px;text-align:center}
+#banner small{font-size:14px;color:#fff;letter-spacing:3px;text-transform:uppercase}
+@keyframes banner{0%{opacity:0;translate:-40% 0}14%{opacity:1;translate:0 0}82%{opacity:1;translate:0 0}100%{opacity:0;translate:40% 0}}
+/* speed meter */
+#speed{position:absolute;left:calc(12px + env(safe-area-inset-left));bottom:calc(150px + env(safe-area-inset-bottom));display:flex;align-items:baseline;gap:3px;padding:3px 10px;background:#101a33b0;border:2px solid #ffffff30;border-radius:20px;pointer-events:none}
+#speed b{font-size:20px;color:#fff;min-width:24px;text-align:right}#speed small{font-size:10px;opacity:.8;color:#fff}
+/* checkpoint ke nishan */
+#hud:not(.endless) .top .chip.grow .bar{position:relative}
+#hud:not(.endless) .top .chip.grow .bar::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(20% - 2px),#ffffffb0 calc(20% - 2px) 20%)}

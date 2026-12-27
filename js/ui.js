@@ -88,7 +88,7 @@
     if (quake.t > 0 && quake.power * quake.t / quake.len > power) return;
     quake.power = power; quake.len = quake.t = .25 + power * .55;
   }
-  function calm() { $('pops').textContent = ''; $('combo').hidden = true; alertBox.hidden = true; quake.t = 0; hud.classList.remove('danger'); }
+  function calm() { $('banner').hidden = true; $('pops').textContent = ''; $('combo').hidden = true; alertBox.hidden = true; quake.t = 0; hud.classList.remove('danger'); }
   function show(view, html, dim, actions = {}) {
     state.view = view; state.actions = actions;
     screen.className = (dim ? 'dim ' : '') + 'v-' + view; screen.innerHTML = html; screen.scrollTop = 0;
@@ -102,7 +102,7 @@
     if (fn) fn(arg === undefined ? undefined : +arg);
   });
   const btn = (a, label, cls = '', off = false) => `<button class="btn ${cls}" data-a="${a}"${off ? ' disabled' : ''}>${label}</button>`;
-  const common = { home:() => home(), levels:() => levels(), garage:() => garage(), missions:() => missions(), settings:() => settings(), help:() => help(), credits:() => credits() };
+  const common = { home:() => home(), levels:() => levels(), garage:() => garage(), missions:() => missions(), settings:() => settings(), help:() => help(), credits:() => credits(), roads:() => roads(), roadsback:() => state.roadsFrom === 'settings' ? settings() : home() };
 
   // ---- loading ----
   async function loading(names, label) {
@@ -125,12 +125,13 @@
     if (state.busy) return;
     G.stop(); calm(); $('bossbar').hidden = true;
     state.busy = true; show('loading', '', false); await loading(menuAssets(), 'Loading…'); state.busy = false;
-    W.setStyle(S.data.road); W.setArea(SH.level(S.data.unlocked).area); G.equip(); au.music('m_menu');
+    W.setWay(S.data.way); W.setArea(SH.level(S.data.unlocked).area); G.equip(); au.music('m_menu');
     show('home', `${wallet()}<h1><img class="logo" src="ui/logo.webp" alt="Sky Hunter Rally"></h1>
       <div class="push"></div>
       <div class="dock">
       ${btn('play', img('play') + (S.data.unlocked > 1 ? `PLAY · LEVEL ${S.data.unlocked}` : 'PLAY'), 'big')}
       <div class="tiles">${tile('levels','map','Levels')}${tile('garage','garage','Garage')}${tile('missions','missions','Missions')}${tile('endless','endless','Endless')}${tile('help','help','Help')}${tile('settings','settings','Settings')}</div>
+      ${btn('roads', 'SARAK: ' + roadName().toUpperCase(), 'alt small')}
       ${S.data.best ? `<p class="muted">BEST ${S.data.best.toLocaleString('en-US')}</p>` : ''}</div>`, false,
       { play:() => startRun(S.data.unlocked, false), endless:() => startRun(1, true), claim:() => { if (gift) { gift.take(); au.sfx('pickup'); toast(`+${gift.coins} coins`); gift = null; } screen.querySelector('.daily').remove(); screen.querySelector('.wallet').textContent = coins(); } });
     let gift = S.daily();
@@ -176,7 +177,7 @@
       }).join('');
     } else if (tab === 'skins') {
       const row = (title, list, one, many, col) => `<div class="muted">${title}</div>` + list.map((x, k) => `<div class="card item"><div class="line"><span style="width:34px;height:34px;border-radius:50%;border:2px solid #fff;background:#${x[1].toString(16).padStart(6,'0')}"></span><b style="flex:1">${x[0]}</b>${S.data[one] === k ? btn('none','Using','small',true) : S.data[many].includes(k) ? btn(one + ':' + k,'Use','small alt') : btn(one + ':' + k, `Buy · ${x[col]}`, 'small', S.data.coins < x[col])}</div></div>`).join('');
-      body = row('Car colors', SH.PAINTS, 'paint', 'paints', 2) + row('Gun skins', SH.SKINS, 'skin', 'skins', 3) + '<div class="muted">Sarak (road)</div>' + SH.ROADS.map((x, k) => `<div class="card item"><div class="line"><b style="flex:1">${x[0]}</b>${S.data.road === k ? btn('none','Using','small',true) : S.data.roads.includes(k) ? btn('road:' + k,'Use','small alt') : btn('road:' + k, `Buy · ${x[1]}`, 'small', S.data.coins < x[1])}</div></div>`).join('');
+      body = row('Car colors', SH.PAINTS, 'paint', 'paints', 2) + row('Gun skins', SH.SKINS, 'skin', 'skins', 3);
     } else {
       const WHAT = ['7s protection','Hits all enemies','+1 life','5s super speed'];
       body = SH.POWERS.map((p, k) => `<div class="card item"><div class="line"><span class="pic">${img(ICONS[k], 'thumb')}</span><div class="info"><span class="name"><b>${p.name} × ${S.data.pw[k]}</b><span class="muted">${WHAT[k]}</span></span>${btn('pw:' + k, `Buy · ${p.price}`, 'small', S.data.coins < p.price || S.data.pw[k] >= 99)}</div></div></div>`).join('');
@@ -191,7 +192,6 @@
       up:k => { const n = S.data.lv[k] || 0; if (n < 3 && pay(200 * (n + 1))) { S.data.lv[k] = n + 1; S.write(); } garage(i); },
       paint:k => { if (S.data.paints.includes(k) || pay(SH.PAINTS[k][2])) { if (!S.data.paints.includes(k)) S.data.paints.push(k); S.data.paint = k; S.write(); } garage(i); },
       skin:k => { if (S.data.skins.includes(k) || pay(SH.SKINS[k][3])) { if (!S.data.skins.includes(k)) S.data.skins.push(k); S.data.skin = k; S.write(); } garage(i); },
-      road:k => { if (S.data.roads.includes(k) || pay(SH.ROADS[k][1])) { if (!S.data.roads.includes(k)) S.data.roads.push(k); S.data.road = k; S.write(); } garage(i); },
       part:k => {
         const p = SH.PARTS[k], P = S.data.parts;
         if (P.on[p.slot] === p.id) delete P.on[p.slot];
@@ -213,15 +213,27 @@
       <i class="bar"><b style="width:${Math.round(100 * m.entry.v / m.n)}%"></b></i><div class="muted">${m.entry.done ? '✓ DONE' : `${m.entry.v} / ${m.n}`}</div></div>`).join('');
     show('missions', `${back()}${wallet()}<h2>MISSIONS</h2>${list}`, true);
   }
+  const roadName = () => SH.ROADS.find(r => r[0] === S.data.way)[1];
+  // sarak chunne wali screen: chuni hui sarak poore khel mein wahi rehti hai
+  function roads() {
+    if (!['roads'].includes(state.view)) state.roadsFrom = state.view;
+    const top = screen.scrollTop, same = state.view === 'roads';
+    show('roads', `<div class="mid"><h2>SARAK CHUNO</h2><div class="rgrid">${SH.ROADS.map(([id, name, note], k) =>
+      `<button class="rcard${S.data.way === id ? ' on' : ''}" data-a="pick:${k}"><img src="ui/road_${id}.webp" alt=""><b>${name}</b><small>${S.data.way === id ? '✓ CHUNI HUI' : note}</small></button>`).join('')}</div>
+      ${btn('roadsback','Back')}</div>`, true,
+      { pick:k => { S.data.way = SH.ROADS[k][0]; S.write(); W.setWay(S.data.way); roads(); } });
+    if (same) screen.scrollTop = top;
+  }
   function settings(from) {
-    if (from) state.settingsFrom = from; else if (!['settings','credits'].includes(state.view)) state.settingsFrom = state.view;
+    if (from) state.settingsFrom = from; else if (!['settings','credits','roads'].includes(state.view)) state.settingsFrom = state.view;
     const d = S.data, back = () => state.settingsFrom === 'pause' ? pause() : home();
     const line = (label, a, val) => `<div class="line"><span>${label}</span>${btn(a, val, 'small alt')}</div>`;
     show('settings', `<div class="mid"><h2>SETTINGS</h2><div class="card">
-      ${line('Music','music', d.music ? 'On' : 'Off')}${line('Sound effects','sfx', d.sfx ? 'On' : 'Off')}${line('Vibration','vib', d.vib ? 'On' : 'Off')}
+      ${line('Sarak','roads', roadName())}${line('Camera','cam', {near:'Qareeb',normal:'Normal',far:'Door'}[d.cam])}${line('Music','music', d.music ? 'On' : 'Off')}${line('Sound effects','sfx', d.sfx ? 'On' : 'Off')}${line('Vibration','vib', d.vib ? 'On' : 'Off')}
       ${line('Steering','sens', {0.7:'Slow',1:'Normal',1.4:'Fast'}[d.sens])}${line('Graphics','quality', {auto:'Auto',high:'High',low:'Low'}[d.quality])}</div>
       <div class="row">${btn('credits','Credits','alt small')}${state.settingsFrom === 'pause' ? '' : btn('reset', state.confirmReset ? 'Tap again to erase' : 'Reset progress','alt small')}</div>
       ${btn('back','Back')}</div>`, true, {
+      cam:() => { d.cam = { near:'normal', normal:'far', far:'near' }[d.cam]; S.write(); settings(); },
       music:() => { d.music = !d.music; S.write(); au.refresh(); settings(); },
       sfx:() => { d.sfx = !d.sfx; S.write(); settings(); },
       vib:() => { d.vib = !d.vib; S.write(); settings(); },
@@ -269,10 +281,10 @@
     show('play', '', false);
     G.start(level, endless, from); G.warm(() => R.compile(scene, camera));
     if (!S.data.tut) { G.pause(true); help(true); hud.hidden = true; }
-    else toast(endless ? 'SURVIVE!' : from ? 'CHECKPOINT ' + from * 4 + '/3' : `LEVEL ${level}`);
+    else { banner(endless ? 'ENDLESS' : `LEVEL ${level}`, endless ? 'SURVIVE!' : from ? 'CHECKPOINT ' + from : SH.AREAS[SH.level(level).area].name); }
   }
   function pause() {
-    if (!['play','settings','credits'].includes(state.view) || G.state.over) return;
+    if (!['play','settings','credits','roads'].includes(state.view) || G.state.over) return;
     G.pause(true); setFire(false); drag.id = null;
     show('pause', `<div class="mid"><h2>PAUSED</h2>${btn('resume', img('play') + 'Resume')}${btn('retry','Restart','alt')}${btn('opts','Settings','alt')}${btn('home', img('home') + 'Quit to menu','alt')}</div>`, true,
       { resume, retry:() => startRun(state.lastLevel, state.endless, state.from), opts:() => settings('pause'), home:() => home() });
@@ -316,6 +328,10 @@
     powerButtons.forEach((b, i) => { const h = `<img src="ui/${ICONS[i]}.webp" alt=""><span>${SH.POWERS[i].name}</span><b>${S.data.pw[i]}</b>`; if (b.innerHTML !== h) b.innerHTML = h; b.classList.toggle('empty', !S.data.pw[i]); });
   }
   const heatBar = document.querySelector('#heat b'), heatBox = $('heat');
+  function banner(title, sub) {
+    const el = $('banner'); el.querySelector('b').textContent = title; el.querySelector('small').textContent = sub;
+    el.hidden = false; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; el.onanimationend = () => { el.hidden = true; };
+  }
   const popV = new THREE.Vector3();
   function popText(d) {
     const box = $('pops'); if (box.childElementCount > 9) box.firstChild.remove();
@@ -326,7 +342,8 @@
   }
   function events(type, data) {
     if (type === 'hud') drawHud();
-    else if (type === 'frame') { heatBar.style.width = (G.state.heat * 100).toFixed(0) + '%'; heatBox.classList.toggle('hot', G.state.hot); }
+    else if (type === 'area') banner(data.title, data.sub);
+    else if (type === 'frame') { $('speed').firstElementChild.textContent = G.state.kmh || 0; hud.classList.toggle('endless', !!G.state.endless); heatBar.style.width = (G.state.heat * 100).toFixed(0) + '%'; heatBox.classList.toggle('hot', G.state.hot); }
     else if (type === 'toast') toast(data);
     else if (type === 'warn') warn(data);
     else if (type === 'quake') shakeScreen(data);
@@ -380,6 +397,7 @@
   function goBack() {
     const v = state.view;
     if (v === 'play') pause(); else if (v === 'pause') resume();
+    else if (v === 'roads') screen.querySelector('[data-a="roadsback"]')?.click();
     else if (v === 'settings' || v === 'credits' || v === 'help') screen.querySelector('[data-a="back"], [data-a="settings"], [data-a="ok"]')?.click();
     else if (['levels','garage','missions','over','complete'].includes(v)) home();
     else return false;
@@ -417,14 +435,15 @@
     }
     if (state.view === 'loading') return;
     keySteer(dt);
-    if (state.view !== 'pause' && state.view !== 'help' && !(['settings','credits'].includes(state.view) && state.settingsFrom === 'pause')) {
+    if (state.view !== 'pause' && state.view !== 'help' && !(['settings','credits','roads'].includes(state.view) && state.settingsFrom === 'pause')) {
       G.update(dt);
     }
-    const playing = ['play','pause','over','complete'].includes(state.view) || (state.view === 'help' && G.state.cfg) || state.settingsFrom === 'pause' && ['settings','credits'].includes(state.view);
+    const playing = ['play','pause','over','complete'].includes(state.view) || (state.view === 'help' && G.state.cfg) || state.settingsFrom === 'pause' && ['settings','credits','roads'].includes(state.view);
     if (state.view !== 'pause') G.officerTick(dt, !!playing);
     if (playing) {
       const cx = G.car.x * .6;
-      camera.position.set(cx, 4.9, 8.8); look.set(cx * .8, 1.15, -9);
+      const [cy, cz] = { near:[4.3, 7.6], normal:[4.9, 8.8], far:[6.2, 11] }[S.data.cam];
+      camera.position.set(cx, cy, cz); look.set(cx * .8, 1.15, -9);
       if (state.shake > 0) { state.shake -= dt; camera.position.x += (Math.random() - .5) * state.shake; camera.position.y += (Math.random() - .5) * state.shake; }
     } else { const a = Math.sin(clock * .25) * .12 + .6; camera.position.set(Math.sin(a) * 7.8, 3.5, Math.cos(a) * 7.8); look.set(0, 1.05, 0); }
     // menu mein gaari ko buttons se bachane ke liye tasveer upar (ya landscape mein baayen) khiskao

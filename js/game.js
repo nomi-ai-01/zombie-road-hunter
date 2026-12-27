@@ -211,7 +211,7 @@ SH.game = (() => {
     if (now !== zone) {
       zone = now; zoneRun = 0; zoneN = 0;
       if (zone) {
-        events('toast', ZONES[zone].name + ' ZONE');
+        if (!['pul', 'ghati', 'patthar'].includes(W.kindAt(-88))) events('toast', ZONES[zone].name + ' ZONE');
         const o = make('q_gate'); o.position.set(0, -.2, -85); props.push(o);
       }
     }
@@ -245,8 +245,16 @@ SH.game = (() => {
     }
   }
   const ringGeo = new T.RingGeometry(.7, 1.3, 28).rotateX(-Math.PI / 2), ringMat = new T.MeshBasicMaterial({ color:0x9fd8ff, transparent:true, opacity:.85, depthWrite:false });
+  // naya ilaqa: door se darwaza aata hai, gaari guzre to naam dikhta hai
+  function areaTick() {
+    if (st.river) return;
+    const far = W.kindAt(-86), near = W.kindAt(0);
+    if (st.kindFar && far !== st.kindFar && !st.boss) { const o = make('q_gate'); o.position.set(0, -.2, -80); props.push(o); }
+    if (st.kindNear && near !== st.kindNear) { const id = near === 'base' ? 'tooti' : near; events('area', { title:SH.ROADS.find(r => r[0] === id)[1], sub:'Naya ilaqa' }); }
+    st.kindFar = far; st.kindNear = near;
+  }
   function roamers(dt, speed) {
-    zoneTick(dt, speed); strikeTick(dt, speed);
+    areaTick(); zoneTick(dt, speed); strikeTick(dt, speed);
     if ((roamT -= dt) <= 0 && roam.length < 3 && !st.river && !zone) {
       roamT = rnd(3, 6);
       const list = SH.BEASTS[st.cfg.area].side, type = list[Math.random() * list.length | 0], side = Math.random() < .5 ? -1 : 1;
@@ -497,10 +505,10 @@ SH.game = (() => {
     W.lanes(true);
     clearAll();
     st.endless = endless; st.level = level; st.time = 0;
-    W.setStyle(S.data.road); W.setArea(endless ? 0 : SH.level(level).area);
+    W.setWay(S.data.way); W.setArea(endless ? 0 : SH.level(level).area);
     st.cfg = endless ? endlessCfg() : SH.level(level);
     const c = SH.CARS[S.data.car];
-    st.river = !!st.cfg.river; W.setRiver(st.river); W.setRoute(endless ? 1 : level);
+    st.river = !!st.cfg.river; W.setRiver(st.river); W.setRoute(endless ? 1 : level); st.kindNear = st.kindFar = null;
     equip(S.data.car, S.data.gun, st.river ? SH.BOAT : null);
     Object.assign(st, { running:true, over:false, result:null, score:0, lives:stats(c).lives, maxLives:stats(c).lives, kills:0, coinsRun:0, heat:0, hot:false,
       cool:0, shield:0, armor:S.data.parts.on.bumper ? 1 : 0, hitstop:0, wob:0, dustT:0, smokeT:0, invul:1.5, firing:false, hitsTaken:0, boss:null, bossDone:false, endT:0, nextBossKills:30, areaTimer:75,
@@ -853,7 +861,7 @@ SH.game = (() => {
     // takkar ke baad gaari rukti hai aur dheere dheere raftar pakarti hai
     const pace = st.slow > 0 ? clamp(1 - st.slow / 1.1, .04, 1) : 1;
     const c = st.cfg, speed = c.speed * (st.nitro > 0 ? 2.1 : 1) * pace;
-    W.update(speed * dt); SH.sky.update(dt, speed);
+    W.update(speed * dt); SH.sky.update(dt, speed); st.kmh = Math.round(speed * 3.6);
     // pahiyon ke peeche: sarak ke hisab se dhool, barf ya pani
     if ((st.dustT -= dt) < 0) {
       st.dustT = .05;
