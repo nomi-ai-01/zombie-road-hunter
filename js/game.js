@@ -502,17 +502,23 @@ SH.game = (() => {
     c.enemyHp += st.time / 120; return c;
   }
 
-  function start(level, endless = false, from = 0) {
+  function start(level, endless = false, from = 0, chal = null) {
     W.lanes(true);
     clearAll();
     st.endless = endless; st.level = level; st.time = 0;
     W.setWay(S.data.way); W.setArea(endless ? 0 : SH.level(level).area);
     st.cfg = endless ? endlessCfg() : SH.level(level);
+    st.chal = endless ? null : chal; st.short = !endless && (!!chal || S.data.len === 'short');
+    if (st.short) st.cfg.len = SH.SHORT_LEN;
+    const mod = st.chal && st.chal.mod;
+    if (mod === 'swarm') st.cfg.flyEvery *= .5;
+    if (mod === 'rocks') st.cfg.rockEvery *= .45;
+    if (mod === 'traffic') st.cfg.carEvery *= .45;
     const c = SH.CARS[S.data.car];
     st.river = !!st.cfg.river; W.setRiver(st.river); W.setRoute(endless ? 1 : level); st.kindNear = st.kindFar = null;
     equip(S.data.car, S.data.gun, st.river ? SH.BOAT : null);
     Object.assign(st, { running:true, over:false, result:null, score:0, lives:stats(c).lives, maxLives:stats(c).lives, kills:0, coinsRun:0, heat:0, hot:false,
-      cool:0, shield:0, armor:S.data.parts.on.bumper ? 1 : 0, hitstop:0, wob:0, dustT:0, ram:S.data.up.ram, hornT:0, birds:0, bestCombo:0, goal:endless ? null : SH.objective(level), smokeT:0, invul:1.5, firing:false, hitsTaken:0, boss:null, bossDone:false, endT:0, nextBossKills:30, areaTimer:75,
+      cool:0, shield:0, armor:S.data.parts.on.bumper ? 1 : 0, hitstop:0, wob:0, dustT:0, ram:S.data.up.ram, hornT:0, birds:0, bestCombo:0, goal:endless || chal ? null : SH.objective(level, st.short), smokeT:0, invul:1.5, firing:false, hitsTaken:0, boss:null, bossDone:false, endT:0, nextBossKills:30, areaTimer:75,
       timers:{ fly:1.2, ground:4, rock:4.5, wall:7, box:14 } });
     Object.assign(st, { magnet:0, coinT:3, magT:12, picked:0 });
     park();
@@ -521,8 +527,23 @@ SH.game = (() => {
     st.timers.bridge = 22; st.timers.barrel = 6; st.timers.slide = 9; st.timers.car = 3.5; st.timers.traf = 9; st.timers.heap = 7; st.timers.raid = 14;
     if (st.river) events('toast', 'RIVER RUN!');
     weather(endless ? 'clear' : SH.weatherFor(level));
+    Object.assign(st, { perks:{}, perkAsked:false, pickT:0, nearN:0, nearAt:-99, driftT:0, driftAt:-99, run:Date.now() });
+    if (mod === 'frail') st.lives = st.maxLives = 2;
+    if (mod === 'night') weather('night');
     st.from = endless ? 0 : from; st.dist = st.from * (st.cfg.len || 0); st.cp = Math.round(st.from * 5); st.coinFrac = 0; st.skid = 0;
     st.timers.storm = 30; st.timers.lava = 20;
+  }
+  function offerPerk() {
+    const list = SH.PERKS.filter(p => p.id === 'heart' || !st.perks[p.id]).sort(() => Math.random() - .5).slice(0, 3);
+    events('pick', list);
+  }
+  function perk(id) {
+    if (!SH.PERKS.some(p => p.id === id)) return;
+    st.perks[id] = true;
+    if (id === 'heart') { st.maxLives++; st.lives++; }
+    if (id === 'magnet') st.magnet = 1e9;
+    st.invul = Math.max(st.invul, 1.5);
+    SH.audio.sfx('pickup'); events('hud');
   }
   function weather(mode) {
     const name = SH.sky.set(st.cfg.area, mode); if (name) events('toast', name);
@@ -568,13 +589,15 @@ SH.game = (() => {
     const e = addEnemy(ghost ? 'ghost' : 'bird', type, { air:true, x: x ?? rnd(-LIMIT, LIMIT), y:rnd(3, 4.6), z:-66, hp:c.enemyHp * (ghost ? 1.6 : 1), hw:.8, coin: ghost ? 3 : 2, pts: ghost ? 20 : 10 });
     e.baseX = e.x; if (ghost) e.obj.userData.play(/Flying_Idle/);
     else if (st.time - (st.called || 0) > 6 || st.time < (st.called || 0)) { st.called = st.time; SH.audio.sfx('bird'); }
+    return e;
   }
   const cry = t => t === 'z_wolf' || t === 'z_husky' ? 'howl' : ['z_bull','z_stag','z_raptor','z_stego'].includes(t) ? 'roar' : 'grunt';
-  function spawnBeast() {
+  function spawnBeast(at) {
     const c = st.cfg, list = SH.BEASTS[c.area].run, type = list[Math.random() * list.length | 0], [h, tough] = BEAST[type];
-    const e = addEnemy('beast', type, { x:rnd(-LIMIT+.6, LIMIT-.6), z:-68, hp:c.enemyHp * tough, hw:Math.min(.9, h * .34), coin:Math.round(2 + tough), pts:Math.round(10 + tough * 8) });
+    const e = addEnemy('beast', type, { x:at ?? rnd(-LIMIT+.6, LIMIT-.6), z:-68, hp:c.enemyHp * tough, hw:Math.min(.9, h * .34), coin:Math.round(2 + tough), pts:Math.round(10 + tough * 8) });
     e.baseX = e.x; e.obj.userData.play(/Gallop|Run|Walk/);
-    if (st.time - (st.roared || 0) > 9 || st.time < (st.roared || 0)) { st.roared = st.time; events('warn', { title:'WILD ANIMAL!', sub:side(e.x) }); SH.audio.sfx(cry(type)); }
+    if (at === undefined && (st.time - (st.roared || 0) > 9 || st.time < (st.roared || 0))) { st.roared = st.time; events('warn', { title:'WILD ANIMAL!', sub:side(e.x) }); SH.audio.sfx(cry(type)); }
+    return e;
   }
   function spawnGround() {
     if (!st.river && Math.random() < .4) return spawnBeast();
@@ -656,7 +679,7 @@ SH.game = (() => {
   function startBoss(levelNo) {
     const b = SH.boss(levelNo);
     const type = 'boss:' + levelNo;
-    const e = addEnemy(b.kind, type, { boss:true, air:!b.ground, x:0, y: b.ground ? 0 : 3, z:-62, hp:b.hp * (st.endless ? 1.1 : 1), hw: b.kind === 'bird' ? 1.5 : 1.7, coin: 30 + levelNo * 2, pts:300, attack:2.2, mode:'enter', name:b.name, ground:b.ground, pattern:0 });
+    const e = addEnemy(b.kind, type, { boss:true, air:!b.ground, x:0, y: b.ground ? 0 : 3, z:-62, hp:b.hp * (st.endless ? 1.1 : 1), hw: b.kind === 'bird' ? 1.5 : 1.7, coin: 30 + levelNo * 2, pts:300, attack:2.2, mode:'enter', name:b.name, ground:b.ground, pattern:3, model:b.model, queue:[] });
     if (b.kind === 'ghost') e.obj.userData.play(/Flying_Idle/);
     if (b.kind === 'brute' || b.kind === 'troll') e.obj.userData.play(/Walk|Run/);
     if (b.kind === 'bird') { e.obj.userData.play(/Fly/); SH.audio.sfx('bird'); }
@@ -696,7 +719,7 @@ SH.game = (() => {
     if (e.hp > 0) { SH.audio.sfx('hit'); if (e.boss) events('boss', e); return; }
     e.dead = true; enemies.splice(enemies.indexOf(e), 1); if (e.marker) fxGroup.remove(e.marker);
     st.score += e.pts; if (e.obj.userData.lit) light(e.obj, false); SH.fx.impact(e.x, e.y + 1, e.z, e.boss ? 8 : 2.6);
-    st.combo = st.comboT > 0 ? st.combo + 1 : 1; st.bestCombo = Math.max(st.bestCombo, st.combo); if (e.kind === 'bird') st.birds++; events('hud'); st.comboT = 3.5; const x2 = st.combo >= 5 ? 2 : 1;
+    st.combo = st.comboT > 0 ? st.combo + 1 : 1; st.bestCombo = Math.max(st.bestCombo, st.combo); if (e.kind === 'bird') { st.birds++; if (!e.boss) S.stat('birds'); } if (!e.boss) S.stat('kills'); if (st.combo >= 10) S.stat('combo', st.combo, true); events('hud'); st.comboT = 3.5; const x2 = st.combo >= 5 ? 2 : 1;
     // level lamba hai, is liye har dushman ke coins thore (mayar wahi)
     st.coinFrac = (st.coinFrac || 0) + e.coin * x2 * (st.endless ? 1 : .35); const got = Math.floor(st.coinFrac); st.coinFrac -= got; if (got) addCoins(got); if (x2 > 1) st.score += e.pts; if (st.combo === 5) SH.audio.sfx('pickup'); events('combo', st.combo);
     sparks(e.x, e.y + 1, e.z, e.boss ? 24 : 7, e.boss ? 13 : 7); boomAt(e.x, e.y + 1, e.z, e.boss ? 9 : 2.6);
@@ -706,8 +729,8 @@ SH.game = (() => {
       if (e.strike) { fxGroup.remove(e.strike); e.strike = null; }
       // bara boss wahin gire jahan nazar aaye
       if (big(e)) { e.obj.position.z = Math.min(e.z, -13); e.obj.userData.play(/Death/, true); SH.audio.sfx('troll_die'); dying.push({ obj:e.obj, z:e.z, life:1.7, still:true }); } else release(e.obj);
-      st.boss = null; events('boss', null); S.progress('boss'); vibrate(120);
-      if (st.endless) { st.nextBossKills = st.kills + 35; events('toast', 'Boss down! +' + e.pts); events('music', SH.AREAS[st.cfg.area].music); }
+      st.boss = null; events('boss', null); S.stat('bosses'); S.progress('boss'); vibrate(120);
+      if (st.endless) { st.pickT = 2; st.nextBossKills = st.kills + 35; events('toast', 'Boss down! +' + e.pts); events('music', SH.AREAS[st.cfg.area].music); }
       else { st.bossDone = true; st.endT = big(e) ? 1.8 : 1.4; }
     } else {
       st.kills++;
@@ -773,12 +796,14 @@ SH.game = (() => {
   function finish(win) {
     if (st.over) return;
     st.over = true; st.running = false; st.firing = false; flash.visible = false; car.body.visible = true; shieldMesh.visible = false;
-    const res = { win, from: win || st.endless ? 0 : st.cp / 5, level:st.level, endless:st.endless, score:st.score, kills:st.kills, coins:st.coinsRun, stars:0, gift:null, record:false };
+    const res = { win, chal:st.chal, from: win || st.endless || st.chal ? 0 : st.cp / 5, level:st.level, endless:st.endless, score:st.score, kills:st.kills, coins:st.coinsRun, stars:0, gift:null, record:false };
     if (st.endless) {
       if (st.score > S.data.best) { S.data.best = st.score; res.record = true; }
-      S.progress('endless', st.score, true);
+      S.progress('endless', st.score, true); S.stat('endless', st.score, true); S.record(st.run, st.score);
+    } else if (win && st.chal) {
+      if (!st.chal.done) { st.chal.done = true; if (S.data.chal && S.data.chal.day === st.chal.day) S.data.chal.done = true; S.data.coins += SH.CHALLENGE_REWARD; res.coins += SH.CHALLENGE_REWARD; res.first = true; S.stat('daily'); }
     } else if (win) {
-      res.coins += addCoins(80 + st.level * 6);
+      res.coins += addCoins((80 + st.level * 6) * (st.short ? .5 : 1));
       res.goals = [['Level clear', true], ['Max 4 hits', st.hitsTaken <= 4], [`Road coins ${Math.min(st.picked, 15)}/15`, st.picked >= 15]];
       res.stars = res.goals.filter(x => x[1]).length;
       if (st.goal) { const met = goalValue() >= st.goal.n; res.mission = [st.goal.text, met, st.goal.reward]; if (met) res.coins += addCoins(st.goal.reward); }
@@ -786,16 +811,16 @@ SH.game = (() => {
       S.data.stars[st.level] = Math.max(S.data.stars[st.level] || 0, res.stars);
       S.data.unlocked = Math.max(S.data.unlocked, Math.min(SH.CONFIG.LEVELS, st.level + 1));
       const k = Math.random() * 3 | 0; S.data.pw[k] = Math.min(99, S.data.pw[k] + 1); res.gift = SH.POWERS[k].name;
-      S.progress('level');
+      S.progress('level'); S.stat('levels', st.level, true);
     }
     S.write(); st.result = res;
     events('boss', null); events('end', res);
   }
 
   const REVIVE = 150;
-  function revive() {
-    if (!st.over || st.revived || !st.result || st.result.win || S.data.coins < REVIVE) return false;
-    S.data.coins -= REVIVE; S.write(); st.revived = true; st.over = false; st.running = true; st.result = null;
+  function revive(free = false) {
+    if (!st.over || st.revived || !st.result || st.result.win || !free && S.data.coins < REVIVE) return false;
+    if (!free) S.data.coins -= REVIVE; S.write(); st.revived = true; st.over = false; st.running = true; st.result = null;
     st.lives = st.maxLives; st.invul = 3; st.heat = 0; st.hot = false;
     for (const e of [...enemies]) if (!e.boss) { enemies.splice(enemies.indexOf(e),1); release(e.obj); if (e.marker) fxGroup.remove(e.marker); } else if (e.mode !== 'enter') { e.mode = 'back'; if (e.strike) { fxGroup.remove(e.strike); e.strike = null; } }
     for (const h of [...hazards]) removeHazard(h);
@@ -807,6 +832,7 @@ SH.game = (() => {
   function steerBy(dx) { if (st.running && !(st.skid > 0)) car.tx = clamp(car.tx + dx, -LIMIT, LIMIT); }
   function usePower(i) {
     if (!st.running || S.data.pw[i] < 1) return false;
+    if (st.chal && st.chal.mod === 'nopower') { events('toast','No power-ups in this challenge'); return false; }
     if (i === 2 && st.lives >= st.maxLives) { events('toast','Lives are already full'); return false; }
     if (i === 0 && st.shield > 0) return false;
     if (i === 3 && st.nitro > 0) return false;
@@ -832,12 +858,13 @@ SH.game = (() => {
   }
   function shoot() {
     const gun = SH.GUNS[car.gunIndex];
-    st.cool = gun.rate; st.heat += gun.heat; if (st.heat >= 1) { st.heat = 1; st.hot = true; events('toast','Gun overheated!'); }
+    st.cool = gun.rate; st.heat += gun.heat * (st.perks.cool ? .5 : 1); if (st.heat >= 1) { st.heat = 1; st.hot = true; events('toast','Gun overheated!'); }
     const near = enemies.filter(e => e.z <= 0 && e.z >= -58).map(e => [-e.z + Math.abs(e.x - car.x) * 1.6 + (e.boss ? 14 : 0), e]).sort((a, b) => a[0] - b[0]).map(v => v[1]);
-    const dmg = gun.dmg * (1 + .15 * (S.data.lv[car.gunIndex] || 0)) + SH.CARS[car.carIndex].dmg, opt = { dmg, splash:gun.splash };
+    const dmg = gun.dmg * (1 + .15 * (S.data.lv[car.gunIndex] || 0)) + SH.CARS[car.carIndex].dmg, opt = { dmg:dmg * (st.perks.fire ? 1.7 : 1), splash:st.perks.fire ? Math.max(gun.splash || 0, 1.6) : gun.splash };
     if (gun.mode === 'twin') for (const s of [-.4, .4]) fireAmmo(gun.ammo, car.x + s, near[0] || null, opt);
     else if (gun.mode === 'spread') [0,1,2].forEach(k => fireAmmo(gun.ammo, car.x, near[k] || near[0] || null, { ...opt, aimX:car.x + (k - 1) * 9 }));
     else fireAmmo(gun.ammo, car.x, near[0] || null, opt);
+    if (st.perks.double) for (const s of [-.95, .95]) fireAmmo(gun.ammo, car.x + s, near[1] || near[0] || null, { ...opt, dmg:opt.dmg * .6 });
     SH.audio.sfx('shot');
     if (debris.length < 40) { const o = make('debris_shell'); o.position.set(car.x + .25, car.muzzle.y, car.muzzle.z + .9);
       debris.push({ obj:o, vx:rnd(2,3.5), vy:rnd(2,4), vz:rnd(1,3), life:.55 }); }
@@ -891,6 +918,12 @@ SH.game = (() => {
     car.vx = (car.vx || 0) + (want - (car.vx || 0)) * Math.min(1, dt * 11);
     car.x += Math.abs(car.vx * dt) >= Math.abs(diff) ? diff : car.vx * dt;
     const vx = (car.x - prev) / Math.max(dt, 1e-4);
+    // drift: tez mor kaatne par inaam
+    if (Math.abs(vx) > h * .7 && !st.air && !(st.skid > 0)) {
+      st.driftT += dt;
+      for (const s of [-.85, .85]) if (Math.random() < .5) SH.fx.dust(car.x + s, 1.6, W.area === 2 ? 2 : W.area, speed);
+      if (st.driftT > .26 && st.time - st.driftAt > 4) { st.driftAt = st.time; st.score += 25; events('toast','DRIFT! +25'); events('hud'); }
+    } else st.driftT = 0;
     car.group.position.x = car.x;
     car.lean = (car.lean || 0) + (-vx * .009 - (car.lean || 0)) * Math.min(1, dt*10);
     car.body.rotation.z = car.lean;
@@ -934,7 +967,9 @@ SH.game = (() => {
       const q = Math.min(4, Math.floor(st.dist / c.len * 5));
       if (q > st.cp) { st.cp = q; if (st.lives < st.maxLives) st.lives++; events('toast', 'CHECKPOINT ' + q + '/4'); SH.audio.sfx('pickup'); events('hud'); }
       if ((st.hudT = (st.hudT || 0) - dt) <= 0) { st.hudT = .4; events('hud'); }
+      if (!st.perkAsked && st.dist >= c.len * .5 && !st.air) { st.perkAsked = true; offerPerk(); }
     }
+    if (st.pickT > 0 && !st.boss && (st.pickT -= dt) <= 0 && !st.air) offerPerk();
     // spawn
     const t = st.timers;
     // level aage barhne ke saath tez
@@ -1012,7 +1047,10 @@ SH.game = (() => {
     for (const hz of [...hazards]) {
       if (!hz.judged && !hz.hit && ['car','wall','rock'].includes(hz.kind) && hz.z > .5 && hz.z < 4) {
         hz.judged = true; const gap = Math.abs(hz.x - car.x) - (CAR_HW + hz.hw - .2);
-        if (gap >= 0 && gap < .9 && !st.air && st.invul <= 0) { st.score += 50; addCoins(1); events('toast','NEAR MISS! +50'); events('hud'); }
+        if (gap >= 0 && gap < .9 && !st.air && st.invul <= 0) {
+          st.nearN = st.time - st.nearAt < 6 ? st.nearN + 1 : 1; st.nearAt = st.time;
+          const pts = 50 * Math.min(5, st.nearN); st.score += pts; addCoins(st.nearN >= 3 ? 2 : 1); S.stat('near');
+          events('toast', st.nearN > 1 ? `NEAR MISS x${st.nearN}! +${pts}` : 'NEAR MISS! +50'); events('hud'); }
       }
       hz.z += (hz.own && !hz.hit ? speed - hz.own : hz.vz ?? speed) * dt * (hz.kind !== 'bridge' && hz.vz && st.nitro > 0 ? 1.6 : 1);
       if (hz.kind === 'bridge') {
@@ -1104,7 +1142,7 @@ SH.game = (() => {
       k.obj.position.x = k.x;
       const got = Math.abs(k.z) < CAR_HL + .5 && Math.abs(k.x - car.x) < CAR_HW + .7;
       if (got && k.type === 'coin') { st.picked++; addCoins(2); SH.audio.sfx('click'); events('hud'); }
-      else if (got && k.type === 'magnet') { st.magnet = 9; events('toast','MAGNET!'); SH.audio.sfx('pickup'); }
+      else if (got && k.type === 'magnet') { st.magnet = Math.max(st.magnet, 9); events('toast','MAGNET!'); SH.audio.sfx('pickup'); }
       else if (got) {
         if (st.lives < st.maxLives) { st.lives++; events('toast','+1 life'); } else events('toast','+' + addCoins(10) + ' coins');
         SH.audio.sfx('pickup'); S.progress('box'); S.write(); events('hud');
@@ -1131,6 +1169,7 @@ SH.game = (() => {
     if (e.mode === 'fight' && (e.weakT -= dt) <= 0) { e.weakT = 7; e.weak = 2.5; events('toast','WEAK POINT! 3x damage'); }
     e.weak -= dt; e.orb.visible = e.weak > 0; e.orb.position.set(e.x, e.y + (e.ground ? 3 : 1.6), e.z + 1.8); e.orb.rotation.y += dt * 4;
     const baseZ = e.ground ? -23 : -21, baseY = e.ground ? 0 : 2.4;
+    for (let i = e.queue.length - 1; i >= 0; i--) if ((e.queue[i].t -= dt) <= 0) e.queue.splice(i, 1)[0].run();
     if (e.mode === 'enter') { e.z += 22 * dt; if (e.z >= baseZ) { e.z = baseZ; e.mode = 'fight'; } }
     else if (e.mode === 'fight') {
       e.x += (Math.sin(e.t * (enraged ? 1.3 : .9)) * 3.3 - e.x) * Math.min(1, dt*2);
@@ -1139,15 +1178,7 @@ SH.game = (() => {
         e.attack = Math.max(1.15, (3 - st.cfg.n * .03) * (big(e) ? .74 : .84)) * (enraged ? .78 : 1);
         if (big(e) && e.pattern % 4 === 0) e.extra = .6;   // giant ek ke baad doosra patthar bhi phenkta hai
         const n = e.pattern++ % 4;
-        if (n === 0 && e.pattern > 1) { // har boss ka apna khaas hamla; hamesha nikalne ka rasta rehta hai
-          const gap = (Math.random() * 3 | 0) - 1, open = [-1,0,1].filter(l => l !== gap);
-          let name = 'GHOST SWARM';
-          if (e.kind === 'ghost') for (const x of [-3, 0, 3]) spawnFlyer(x);
-          else if (e.kind === 'ostrich') { name = 'DOUBLE CHARGE'; e.again = 1; e.pattern = 2; e.attack = .1; }
-          else { name = e.kind === 'bird' ? 'FEATHER STORM' : e.kind === 'heli' ? 'CARPET BOMB' : 'GROUND SMASH';
-            open.forEach(l => throwRock(l * 3, e)); throwRock(gap * 3, e, -16); events('quake', .5); }
-          events('warn', { title:name + '!', sub:'DODGE' });
-        }
+        if (n === 0 && e.pattern > 1) special(e);   // har boss ka apna khaas hamla; hamesha nikalne ka rasta rehta hai
         else if (n === 1 && st.cfg.n >= 4) { // do lane, ek khali
           const gap = (Math.random()*3|0) - 1;
           for (const lane of [-1,0,1]) if (lane !== gap) throwRock(lane * 3, e);
@@ -1171,12 +1202,35 @@ SH.game = (() => {
       if (!e.struck && e.z > -3 && Math.abs(e.x - car.x) < CAR_HW + e.hw - .5) { e.struck = true; hurt(); if (st.over) return; }
       if (e.z >= -2) { e.mode = 'back'; if (e.strike) { fxGroup.remove(e.strike); e.strike = null; } if (e.kind === 'ghost') e.obj.userData.play(/Flying_Idle/); if (big(e)) e.obj.userData.play(/Walk|Run/); }
     } else if (e.mode === 'back') {
-      e.z -= 22 * dt; e.y += (baseY - e.y) * Math.min(1, dt*3); if (e.z <= baseZ) { e.z = baseZ; e.mode = 'fight'; if (e.again) { e.again = 0; e.pattern = 2; e.attack = .1; } }
+      e.z -= 22 * dt; e.y += (baseY - e.y) * Math.min(1, dt*3); if (e.z <= baseZ) { e.z = baseZ; e.mode = 'fight'; if (e.again > 0) { e.again--; e.pattern = 2; e.attack = .15; } }
     }
     if (e.rotors) { spin(e.rotors[0], UP, dt * 22); spin(e.rotors[1], SIDE, dt * 30); e.obj.rotation.z = -e.x * .04; e.obj.rotation.x = e.mode === 'charge' ? .3 : .08; }
     if (e.kind === 'bird') { e.obj.rotation.z = Math.sin(e.t*2)*.1; e.obj.rotation.x = e.mode === 'charge' ? .5 : .1; }
     if (e.kind === 'ostrich') e.obj.userData.mixer.timeScale = e.mode === 'charge' ? 1.3 : e.mode === 'warn' ? 1 : .8;
     if (e.dead && e.strike) fxGroup.remove(e.strike);
+  }
+  function special(e) {
+    const gap = (Math.random() * 3 | 0) - 1, lanes = [-1,0,1].filter(l => l !== gap);
+    const later = (t, run) => e.queue.push({ t, run });
+    const swing = () => { if (big(e) && e.mode === 'fight') { e.obj.userData.play(/Attack|Punch/, true); SH.audio.sfx('troll_hit'); e.swingT = 1.05; events('quake', .4); } };
+    // seedha udne wala parinda (gaari ka peecha nahi karta)
+    const straight = x => { const f = spawnFlyer(x); f.locked = true; f.tx = x; };
+    let name, sub = 'DODGE';
+    if (e.model === 'z_trex') { name = 'T-REX CHARGE'; sub = 'THREE TIMES'; e.again = 2; e.pattern = 2; e.attack = .15; SH.audio.sfx('troll_roar'); }
+    else if (e.model === 'z_triceratops') { name = 'STAMPEDE'; [...lanes, lanes[0]].forEach((l, i) => later(i * .55, () => { const b = spawnBeast(l * 3); b.z = -52; })); }
+    else if (e.model === 'orc') { name = 'BOULDER BARRAGE'; sub = 'KEEP MOVING'; for (let i = 0; i < 5; i++) later(i * .5, () => { throwRock(clamp(car.x, -LIMIT, LIMIT), e); swing(); }); }
+    else if (e.kind === 'ghost') { name = 'GHOST SWARM'; sub = 'SHOOT THEM'; for (const x of [-3, 0, 3]) spawnFlyer(x); later(.9, () => { spawnFlyer(-2); spawnFlyer(2); }); }
+    else if (e.kind === 'ostrich') { name = st.cfg.n > 10 ? 'TRIPLE CHARGE' : 'DOUBLE CHARGE'; e.again = st.cfg.n > 10 ? 2 : 1; e.pattern = 2; e.attack = .15; }
+    else if (e.kind === 'bird') { name = 'BIRD WAVE'; sub = 'FIND THE GAP'; lanes.forEach((l, i) => { straight(l * 3); later(.5 + i * .15, () => straight(l * 3)); }); }
+    else if (e.kind === 'heli') {
+      name = 'CARPET BOMB'; sub = 'WEAVE'; lanes.forEach(l => throwRock(l * 3, e));
+      const next = gap === 0 ? (Math.random() < .5 ? -1 : 1) : 0;
+      later(1.1, () => [-1,0,1].filter(l => l !== next).forEach(l => throwRock(l * 3, e)));
+    } else {
+      name = 'GROUND SMASH'; sub = 'LAVA CRACKS'; lanes.forEach(l => throwRock(l * 3, e)); events('quake', .6);
+      later(.9, () => { const x = clamp(car.x, -LIMIT, LIMIT); addHazard('lava', 'lava', { x, z:-34, hw:1, hl:.9, t:0 }); SH.audio.sfx('lava'); });
+    }
+    events('warn', { title:name + '!', sub });
   }
   const UP = new T.Vector3(0,1,0), SIDE = new T.Vector3(1,0,0), turnQ = new T.Quaternion(), parentQ = new T.Quaternion(), axisV = new T.Vector3();
   function spin(o, axis, a) {
@@ -1188,7 +1242,7 @@ SH.game = (() => {
     h.marker = new T.Mesh(markerGeo, markerMat); h.marker.scale.set(3,1,3); h.marker.position.set(x,.06,h.z); fxGroup.add(h.marker);
   }
 
-  return { init, warm, revive, REVIVE, buildCar, carAssets, stats, horn, goalValue, officerTick, setShadows, equip, assetsFor, start, stop, update, steerBy, usePower, state:st, car,
+  return { init, warm, perk, revive, REVIVE, buildCar, carAssets, stats, horn, goalValue, officerTick, setShadows, equip, assetsFor, start, stop, update, steerBy, usePower, state:st, car,
     set firing(v) { st.firing = v && st.running; },
     set targetX(v) { car.tx = clamp(v, -LIMIT, LIMIT); },
     get lists() { return { enemies, hazards, bullets, pickups, debris }; },

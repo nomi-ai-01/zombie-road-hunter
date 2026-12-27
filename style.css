@@ -400,3 +400,41 @@ p,.muted,small,.card,.rcard,#toast,#tip,#alert{text-shadow:var(--exs)}
 @media (orientation:portrait) and (max-height:720px){#screen .mid.end{gap:5px}#screen .mid.end .titleart{height:96px;width:auto}#screen .mid.end>.stars img{height:40px}#screen .mid.end>.card{padding-top:4px;padding-bottom:4px;gap:1px}#screen .mid.end>p.muted{display:none}#screen .mid.end .card.mission small{display:none}#screen .mid.end .card.mission span{font-size:14px}#screen .mid.end .btn.big{min-height:46px}#screen .mid.end .tiles .tile{min-height:52px}#screen .mid.end .tiles .ti{width:28px;height:28px}#bHorn{width:46px;height:46px;bottom:calc(180px + env(safe-area-inset-bottom))}}
 @media (orientation:landscape) and (max-height:420px){#bHorn{bottom:calc(182px + env(safe-area-inset-bottom));right:calc(22px + env(safe-area-inset-right))}}
 @media (orientation:landscape) and (max-height:420px){#goal{top:calc(108px + env(safe-area-inset-top))}}
+
+/* v24 */
+#fps{position:fixed;left:50%;transform:translateX(-50%);top:calc(108px + env(safe-area-inset-top));z-index:5;pointer-events:none;background:#000a;color:#7dff9a;font-size:12px;padding:2px 8px;border-radius:8px;white-space:nowrap}
+.row.two{display:grid;grid-template-columns:1.35fr 1fr;gap:8px;width:100%;max-width:340px}
+.row.two .btn{white-space:nowrap}
+.tabs.two{display:grid;grid-template-columns:1fr 1fr;width:100%;max-width:440px}
+.week{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;width:100%}
+.week i{font-style:normal;background:#0b1226;border:2px solid #ffffff2a;border-radius:10px;padding:4px 2px;font-size:14px;display:flex;flex-direction:column;align-items:center;box-shadow:0 3px 0 #0008}
+.week i small{font-size:9px;opacity:.7}
+.week i em{font-style:normal;font-size:8px;color:#7dff9a}
+.week i.had{background:#1d5a36;border-color:#55e07a}
+.week i.now{background:#8a5a0c;border-color:#ffd54a;transform:scale(1.06)}
+.week i:last-child{grid-column:span 2}
+.daycard{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;width:100%}
+.daycard .dc{width:74px;height:74px}
+.daycard b{font-size:26px;color:#ffd54a;text-shadow:0 3px 0 #000a}
+.prize{color:#ffd54a;text-shadow:0 2px 0 #000a;white-space:nowrap}
+.card.ach{display:flex;flex-direction:row!important;align-items:center;padding-top:2px;padding-bottom:2px;gap:10px;width:100%;max-width:440px;text-align:left;flex-shrink:0}
+.card.ach .medal{width:38px;height:38px;flex:none}
+.card.ach:not(.done) .medal{opacity:.55}
+.card.ach .info{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.card.ach.done{filter:drop-shadow(0 0 6px #ffd54a88)}
+.perk{display:flex;align-items:center;gap:14px;width:100%;max-width:360px;text-align:left;color:#fff;border-radius:16px;padding:14px 16px;background:linear-gradient(#3a6fd8,#1f3f8f);border:3px solid #ffd54a;box-shadow:0 6px 0 #122455,0 12px 20px #0008;animation:perkin .35s backwards}
+.perk:nth-of-type(2){animation-delay:.08s}
+.perk:nth-of-type(3){animation-delay:.16s}
+.perk:active{transform:translateY(4px);box-shadow:0 2px 0 #122455}
+.perk .pi{width:54px;height:54px;flex:none;filter:drop-shadow(0 4px 4px #0008)}
+.perk span{display:flex;flex-direction:column;gap:2px}
+.perk b{font-size:20px;text-shadow:0 2px 0 #000a}
+.perk small{font-size:13px;opacity:.85}
+@keyframes perkin{from{opacity:0;transform:translateY(40px) rotateX(60deg)}}
+@media (orientation:landscape) and (max-height:520px){
+  #fps{top:calc(52px + env(safe-area-inset-top))}
+  .perk{padding:6px 14px}
+  .perk .pi{width:36px;height:36px}
+  .row.two{max-width:340px}
+  .row.two .btn{min-height:32px;font-size:12px}
+}

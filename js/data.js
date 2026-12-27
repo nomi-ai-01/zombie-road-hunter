@@ -71,9 +71,10 @@ SH.UPGRADES = [
   { id:'grip',   name:'Steering',   info:'Sharper turns per level',           price:[300, 600, 1200] },
   { id:'magnet', name:'Coin Magnet',info:'Pulls in nearby coins',             price:[400, 800, 1600] } ];
 // har level ka apna mission
-SH.objective = n => {
-  const k = (n - 1) % 4, reward = 100 + n * 10;
-  const [type, goal, text] = [['kills', 80 + n * 6, 'Destroy {n} enemies'], ['birds', 15 + n, 'Shoot down {n} birds'], ['coins', 20 + n, 'Collect {n} road coins'], ['combo', 8 + (n >> 2), 'Reach a x{n} combo']][k];
+SH.objective = (n, short) => {
+  const k = (n - 1) % 4, reward = short ? 60 + n * 5 : 100 + n * 10;
+  let [type, goal, text] = [['kills', 80 + n * 6, 'Destroy {n} enemies'], ['birds', 15 + n, 'Shoot down {n} birds'], ['coins', 20 + n, 'Collect {n} road coins'], ['combo', 8 + (n >> 2), 'Reach a x{n} combo']][k];
+  if (short && type !== 'combo') goal = Math.ceil(goal * .4);
   return { type, n:goal, reward, text:text.replace('{n}', goal), short:['Enemies', 'Birds', 'Coins', 'Combo'][k] };
 };
 SH.PAINTS = [['Original',0xffffff,0],['Ruby',0xff5a4a,200],['Emerald',0x55e07a,200],['Ocean',0x5aa8ff,200],['Gold',0xffc83a,500],['Shadow',0x555566,500],['Candy',0xff77d0,350]];
@@ -126,7 +127,7 @@ SH.level = function (n) {
   const area = Math.floor((n - 1) / 10) % 3;
   // har 6th level darya par kashti se
   const river = n % 10 === 6;
-  return {
+  const c = {
     n, area, river,
     goal: 30 + n * 2,
     len: 430,   // sarak ki lambai (second): phir boss, kul ~8 minute
@@ -139,6 +140,9 @@ SH.level = function (n) {
     ghosts: n >= 3, ostriches: n >= 2, zombies: n >= 4,
     enemyHp: 1 + Math.floor((n - 1) / 8) * .45
   };
+  // level 3 aur 23 (mushroom boss ke saath) thora aasan
+  if (n === 3 || n === 23) { c.flyEvery *= 1.2; c.groundEvery *= 1.25; c.rockEvery *= 1.35; c.carEvery *= 1.3; c.wallEvery *= 1.35; }
+  return c;
 };
 
 SH.boss = function (n) {
@@ -147,7 +151,7 @@ SH.boss = function (n) {
 };
 SH.bossBase = function (n) {
   const area = Math.floor((n - 1) / 10) % 3;
-  const hp = 28 + n * 4;
+  const hp = (28 + n * 4) * (n === 3 || n === 23 ? .85 : 1);
   const big = SH.CONFIG.TRIPO_MODELS ? 'troll' : 'brute', title = big === 'troll' ? 'Troll' : 'Brute';
   if (n % 10 === 0) return { kind:big, model:big, name:['Desert','Jungle','Frost'][area] + ' ' + title + ' King', h:6.2, hp:hp*1.35, ground:true };
   if (n % 10 === 5) return { kind:'brute', model:n > 10 ? 'brute_skel' : 'brute', name:'Big Brute', h:5.6, hp:hp*1.15, ground:true };
@@ -167,3 +171,40 @@ SH.BEASTS = [
 SH.FISH = ['z_shark','z_dolphin','z_whale'];
 // khaas boss: dinosaur
 SH.DINO = { 15:{ model:'z_triceratops', name:'Triceratops', h:4 }, 20:{ model:'z_trex', name:'T-Rex King', h:5.6 }, 25:{ model:'orc', name:'Ogre King' } };
+
+SH.SHORT_LEN = 150;
+// level ke beech 3 mein se 1 taqat
+SH.PERKS = [
+  { id:'double', name:'Double Bullets', info:'Extra shots on both sides', icon:'rocket' },
+  { id:'fire',   name:'Fire Bullets',   info:'+70% damage with a blast',  icon:'explosion' },
+  { id:'magnet', name:'Super Magnet',   info:'Pulls in every coin',       icon:'coin' },
+  { id:'heart',  name:'Extra Heart',    info:'+1 maximum life',           icon:'heart' },
+  { id:'cool',   name:'Ice Cooler',     info:'Gun heats half as fast',    icon:'snowflake' }
+];
+// rozana challenge
+SH.MODS = [
+  { id:'swarm',   name:'Bird Storm', info:'Twice as many flyers' },
+  { id:'rocks',   name:'Rockslide',  info:'Rocks fall much more often' },
+  { id:'night',   name:'Night Run',  info:'Drive in the dark' },
+  { id:'nopower', name:'No Powers',  info:'Power buttons are locked' },
+  { id:'frail',   name:'Thin Armor', info:'Only 2 lives' },
+  { id:'traffic', name:'Rush Hour',  info:'Heavy traffic on the road' }
+];
+SH.CHALLENGE_REWARD = 300;
+// trophies: stat naam, had, inaam
+SH.ACH = [
+  ['k1','Hunter',        'Destroy 100 enemies',        'kills',   100, 150],
+  ['k2','Exterminator',  'Destroy 2000 enemies',       'kills',  2000, 800],
+  ['b1','Bird Watcher',  'Shoot down 200 birds',       'birds',   200, 250],
+  ['s1','Giant Slayer',  'Defeat your first boss',     'bosses',    1, 100],
+  ['s2','Boss Master',   'Defeat 15 bosses',           'bosses',   15, 700],
+  ['l1','Road Trip',     'Reach level 6',              'levels',    5, 200],
+  ['l2','Long Haul',     'Reach level 16',             'levels',   15, 500],
+  ['l3','Legend',        'Clear all 30 levels',        'levels',   30, 2000],
+  ['c1','Combo Star',    'Reach a x10 combo',          'combo',    10, 150],
+  ['c2','Combo King',    'Reach a x25 combo',          'combo',    25, 500],
+  ['n1','Close Call',    '50 near misses',             'near',     50, 300],
+  ['d1','Daily Driver',  'Win 5 daily challenges',     'daily',     5, 600],
+  ['e1','Survivor',      'Score 2000 in endless',      'endless', 2000, 300],
+  ['e2','Unstoppable',   'Score 10000 in endless',     'endless',10000, 1000]
+].map(([id, name, info, stat, n, reward]) => ({ id, name, info, stat, n, reward }));

@@ -1,7 +1,7 @@
 'use strict';
 SH.save = (() => {
   const fresh = () => ({ coins:0, car:0, cars:[0], gun:0, guns:null, parts:null, pw:[2,2,2,2], auto:true, daily:null, unlocked:1, stars:{}, best:0,
-    tut:false, paint:0, paints:[0], skin:0, skins:[0], lv:{}, sens:1, way:'safar', cam:'normal', up:{}, music:true, sfx:true, vib:true, quality:'auto', mis:null });
+    tut:false, paint:0, paints:[0], skin:0, skins:[0], lv:{}, sens:1, way:'safar', cam:'normal', up:{}, music:true, sfx:true, vib:true, quality:'auto', mis:null, meter:false, len:'full', tot:{}, ach:{}, board:[], chal:null });
   let d = fresh();
   const int = (v, lo, hi, def) => Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.floor(v))) : def;
   try {
@@ -38,17 +38,47 @@ SH.save = (() => {
   d.unlocked = int(d.unlocked, 1, SH.CONFIG.LEVELS, 1);
   d.stars = d.stars && typeof d.stars === 'object' ? d.stars : {};
   d.best = int(d.best, 0, 1e9, 0);
+  const obj = v => v && typeof v === 'object' && !Array.isArray(v) ? v : {};
+  const tidyMore = () => {
+    d.len = d.len === 'short' ? 'short' : 'full'; d.meter = !!d.meter;
+    d.tot = obj(d.tot); d.ach = obj(d.ach); d.chal = d.chal && typeof d.chal === 'object' ? d.chal : null;
+    d.board = (Array.isArray(d.board) ? d.board : []).filter(x => x && Number.isFinite(x.score)).slice(0, 10);
+    // purane khiladi ki taraqqi bhi gino
+    d.tot.levels = Math.max(d.tot.levels || 0, d.unlocked - 1); d.tot.endless = Math.max(d.tot.endless || 0, d.best);
+  };
+  tidyMore();
+  const today = () => { const t = new Date(); return `${t.getFullYear()}-${t.getMonth()+1}-${t.getDate()}`; };
   const api = {
     get data() { return d; },
     write() { try { localStorage.setItem(SH.CONFIG.SAVE_KEY, JSON.stringify(d)); } catch (e) {} },
-    reset() { const keep = { daily:d.daily, auto:d.auto, music:d.music, sfx:d.sfx, vib:d.vib, sens:d.sens, quality:d.quality, way:d.way, cam:d.cam }; d = Object.assign(fresh(), keep); tidy(); api.write(); },
+    reset() { const keep = { daily:d.daily, auto:d.auto, music:d.music, sfx:d.sfx, vib:d.vib, sens:d.sens, quality:d.quality, way:d.way, cam:d.cam, meter:d.meter, len:d.len }; d = Object.assign(fresh(), keep); tidy(); tidyMore(); api.write(); },
     // rozana inaam: har din aik dafa, lagatar din par zyada
     daily() {
       const day = t => `${t.getFullYear()}-${t.getMonth()+1}-${t.getDate()}`, now = new Date(), y = new Date(now.getTime() - 864e5);
       const last = d.daily && d.daily.day;
       if (last === day(now)) return null;
-      const streak = last === day(y) ? Math.min(7, (d.daily.streak || 0) + 1) : 1;
-      return { streak, coins:75 + streak * 25, take() { d.daily = { day:day(now), streak }; d.coins += 75 + streak * 25; api.write(); } };
+      const streak = last === day(y) ? (d.daily.streak || 0) % 7 + 1 : 1;
+      return { streak, coins:75 + streak * 25, take() { d.daily = { day:day(now), streak }; d.coins += 75 + streak * 25; if (streak === 7) d.pw = d.pw.map(n => Math.min(99, n + 2)); api.write(); } };
+    },
+    // trophy ginti: add jama karta hai, max sab se bara rakhta hai
+    stat(key, amount = 1, max = false) {
+      d.tot[key] = max ? Math.max(d.tot[key] || 0, amount) : (d.tot[key] || 0) + amount;
+      for (const a of SH.ACH) if (a.stat === key && !d.ach[a.id] && d.tot[key] >= a.n) { d.ach[a.id] = 1; d.coins += a.reward; api.write(); if (SH.onAch) SH.onAch(a); }
+    },
+    record(run, score) {
+      if (score <= 0) return;
+      const t = new Date(), old = d.board.findIndex(x => x.run === run); if (old >= 0) d.board.splice(old, 1);
+      d.board.push({ run, score, date:`${t.getDate()}/${t.getMonth()+1}/${t.getFullYear()}` });
+      d.board.sort((a, b) => b.score - a.score); d.board.length = Math.min(10, d.board.length);
+    },
+    challenge() {
+      const day = today();
+      if (!d.chal || d.chal.day !== day || !SH.MODS.some(m => m.id === d.chal.mod) || !(d.chal.level >= 1 && d.chal.level <= SH.CONFIG.LEVELS)) {
+        const t = new Date(), seed = (t.getFullYear() * 372 + t.getMonth() * 31 + t.getDate()) * 7919;
+        let level = 1 + seed % Math.max(1, d.unlocked); if (level % 10 === 6) level--;
+        d.chal = { day, level, mod:SH.MODS[seed % SH.MODS.length].id, done:false }; api.write();
+      }
+      return d.chal;
     },
     // daily missions: tareekh ke hisab se 3
     missions() {

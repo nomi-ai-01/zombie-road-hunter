@@ -1,0 +1,19 @@
+# Play Store par lane ke qadam
+
+Ye kaam aap ke account se honge (Claude aap ka account nahi bana sakta).
+
+1. **Licence theek karein**: LICENCES.md ka "Must fix" hissa.
+2. **Google Play developer account**: play.google.com/console (ek dafa ki fees). Naye personal account par release se pehle closed testing zaroori hoti hai; Console mein taaza shart dekh lein.
+3. **APK/AAB banayein**: pwabuilder.com par game ka link daalein, "Android" package download karein. Signing key mehfooz rakhein.
+4. **assetlinks.json**: PWABuilder ki di hui file `/.well-known/assetlinks.json` par honi chahiye, domain ke root par. GitHub Pages par iske liye `nomi-ai-01.github.io` naam ki alag repo chahiye (usmein `.nojekyll` bhi).
+5. **Store listing**: icon 512x512 (icon-512.png), feature graphic 1024x500, kam se kam 2 phone screenshots, chhoti aur lambi description.
+6. **Privacy policy link**: https://nomi-ai-01.github.io/zombie-road-hunter/privacy.html
+7. **Forms**: content rating, data safety (ads band hon to "no data collected"), target audience.
+
+## Ads
+`js/data.js` mein `GD_GAME_ID` daalne se GameDistribution ads aur "REVIVE · WATCH AD" button chalu ho jate hain.
+GameDistribution web portals ke liye hai; Play Store app mein ads ke liye AdMob alag se lagana parega.
+Ads chalu karne se pehle privacy.html update karein.
+
+## Online leaderboard
+Abhi records phone mein mehfooz hote hain. Online leaderboard ke liye aap ka Firebase (ya is jaisa) project chahiye.
