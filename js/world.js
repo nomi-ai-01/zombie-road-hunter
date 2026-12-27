@@ -54,7 +54,7 @@ SH.world = (() => {
   const houses = i => i === 0 ? ['ki_a','ki_b','ki_d','ki_r','ki_t'] : ['ks_a','ks_b','ks_c','ks_e','ks_g'];
   function assetsFor(i) {
     const a = SH.AREAS[i];
-    return ['q_cloud1', 'q_cloud2', 'q_cloud3', 'ground', ...ROADS, ...FLAT.map(p => p[0]), ...EDGE.map(p => p[0]), ...BIG.map(p => p[0]), ...a.backdrop.map(p => p[0]), ...a.near.map(p => p[0]), ...a.far.map(p => p[0]), ...(i === 0 ? ['c_city'] : []), ...houses(i)];
+    return [...SH.roads.models, 'q_cloud1', 'q_cloud2', 'q_cloud3', 'ground', ...ROADS, ...FLAT.map(p => p[0]), ...EDGE.map(p => p[0]), ...BIG.map(p => p[0]), ...a.backdrop.map(p => p[0]), ...a.near.map(p => p[0]), ...a.far.map(p => p[0]), ...(i === 0 ? ['c_city'] : []), ...houses(i)];
   }
   function rng(seed) { return () => (seed = (seed * 16807) % 2147483647) / 2147483647; }
   function pick(list, r) {
@@ -147,6 +147,7 @@ SH.world = (() => {
     const data = areaCache.get(areaIndex + ':' + built); if (!data) return 0;
     for (let c = 0; c < chunks.length; c++) {
       const lz = z - chunks[c].position.z; if (lz < -chunkLen / 2 || lz >= chunkLen / 2) continue;
+      if (chunks[c].userData.kind !== 'base') return 0;
       const turned = c % 4 > 1 ? -1 : 1;
       let h = sample(data.tiles[c % data.tiles.length].map, x * turned, lz * turned);
       for (const b of data.bumps[c % data.variants.length]) if ((x - b.x) ** 2 + (lz - b.z) ** 2 < b.r * b.r) h = Math.max(h, b.h);
@@ -232,11 +233,12 @@ SH.world = (() => {
       const grp = new T.Group();
       const road = new T.Group(); road.rotation.y = c % 4 > 1 ? Math.PI : 0; grp.add(road);
       for (const p of data.tiles[c % data.tiles.length].parts) { const m = new T.Mesh(p.geo, p.mat); m.receiveShadow = true; road.add(m); }
-      for (const p of data.variants[c % data.variants.length]) { grp.add(new T.Mesh(p.geo, p.mat)); }
+      const sc = new T.Group(); grp.add(sc); grp.userData.sc = sc;
+      for (const p of data.variants[c % data.variants.length]) sc.add(new T.Mesh(p.geo, p.mat));
       const junk = new T.Group(); junk.visible = littered; grp.add(junk); grp.userData.junk = junk;
       for (const p of data.litter[c % data.litter.length]) junk.add(new T.Mesh(p.geo, p.mat));
       const edge = new T.Group(); grp.add(edge); for (const p of data.edges[c % data.edges.length]) edge.add(new T.Mesh(p.geo, p.mat));
-      grp.userData.road = road; grp.userData.edge = edge;
+      grp.userData.road = road; grp.userData.edge = edge; grp.userData.kinds = {}; grp.userData.kind = 'base'; grp.userData.n = c;
       root.add(grp); chunks.push(grp);
     }
     applyRiver();
@@ -273,7 +275,7 @@ SH.world = (() => {
   function applyRiver() {
     if (river && !waterMat) { waterMat = new T.MeshLambertMaterial({ color:0x14557c, emissive:0x02121f }); bankMat = new T.MeshLambertMaterial({ color:0x6d5a48 }); }
     for (const c of chunks) {
-      const u = c.userData; u.road.visible = !river; u.edge.visible = !river; u.junk.visible = littered && !river;
+      const u = c.userData; dress(c, 'base'); u.road.visible = !river; u.edge.visible = !river; u.junk.visible = littered && !river;
       if (river && !u.water) { u.water = wet(); c.add(u.water); }
       if (u.water) u.water.visible = river;
     }
@@ -286,7 +288,7 @@ SH.world = (() => {
   function setRiver(on) { river = on; if (chunks.length) applyRiver(); }
   // menu mein sarak saaf rahe (gaari kisi patthar par khari na ho)
   let littered = false;
-  function lanes(on) { littered = on; for (const c of chunks) c.userData.junk.visible = on && !river; if (!on) clearSpot(); }
+  function lanes(on) { littered = on; for (const c of chunks) c.userData.junk.visible = on && !river && c.userData.kind === 'base'; if (!on) clearSpot(); }
   // sarak ka woh hissa dhoondo jahan khari gaari ke neeche koi ubhra tukra na ho
   function clearSpot() {
     const data = areaCache.get(areaIndex + ':' + built); if (!data || !chunks.length) return;
@@ -303,13 +305,46 @@ SH.world = (() => {
     }
     offset = best; layout();
   }
+  // ---- safar: level ke dauran sarak ki qisam badalti rehti hai ----
+  let route = null, k0 = 0;
+  // hisse ka musalsal number: door se aane wale naye hisse ka number bara
+  const serial = i => Math.floor((i * chunkLen + offset) / (CHUNKS * chunkLen)) * CHUNKS - i;
+  function kindOf(i) {
+    if (route === null || river) return 'base';
+    let seq = SH.roads.SEQ[areaIndex];
+    if (style) seq = seq.filter(k => k !== 'tooti');
+    const k = seq[(Math.floor(Math.max(0, serial(i) - k0) / SH.roads.SEG) + route - 1) % seq.length];
+    return k === 'tooti' ? 'base' : k;
+  }
+  function dress(c, kind) {
+    const u = c.userData; if (u.kind === kind) return;
+    if (u.kind !== 'base' && u.kinds[u.kind]) u.kinds[u.kind].visible = false;
+    u.kind = kind;
+    const base = kind === 'base';
+    u.road.visible = u.edge.visible = base && !river; u.junk.visible = base && littered && !river;
+    u.sc.visible = base || kind === 'pakki' || kind === 'mitti';
+    if (base) return;
+    if (!u.kinds[kind]) { const g = u.kinds[kind] = new T.Group(); for (const p of SH.roads.parts(kind, areaIndex, u.n % 4)) { const m = new T.Mesh(p.geo, p.mat); m.receiveShadow = true; g.add(m); } c.add(g); }
+    u.kinds[kind].visible = true;
+  }
+  function setRoute(level) {
+    route = level;
+    if (!chunks.length) return;
+    k0 = Math.min(...chunks.map((c, i) => serial(i))); layout();
+  }
+  // is jagah (z) par kaunsi sarak hai
+  function kindAt(z) {
+    let best = 'base', d = 1e9;
+    for (const c of chunks) { const e = Math.abs(c.position.z - z); if (e < d) { d = e; best = c.userData.kind; } }
+    return best;
+  }
   function layout() {
     const total = CHUNKS * chunkLen;
-    chunks.forEach((c, i) => { c.position.z = ((i * chunkLen + offset) % total) - total + chunkLen * 2; });
+    chunks.forEach((c, i) => { c.position.z = ((i * chunkLen + offset) % total) - total + chunkLen * 2; dress(c, kindOf(i)); });
   }
   function update(dz) {
     offset += dz; layout();
     BEND.value.set(.0042 * Math.sin(offset * .016) + .001 * Math.sin(offset * .041), .0007 * Math.sin(offset * .023 + 2) - .0003);
   }
-  return { init, setStyle, lanes, setRiver, get river() { return river; }, showFar(v) { if (far) far.visible = v; }, assetsFor, setArea, update, skyView, roadHeight, bend: BEND.value, get area() { return areaIndex; }, get offset() { return offset; } };
+  return { init, setStyle, setRoute, kindAt, lanes, setRiver, get river() { return river; }, showFar(v) { if (far) far.visible = v; }, assetsFor, setArea, update, skyView, roadHeight, bend: BEND.value, get area() { return areaIndex; }, get offset() { return offset; } };
 })();

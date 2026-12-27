@@ -215,7 +215,7 @@ SH.game = (() => {
         const o = make('q_gate'); o.position.set(0, -.2, -85); props.push(o);
       }
     }
-    if (zone && (zoneRun -= speed * dt) <= 0) {
+    if (zone && (zoneRun -= speed * dt) <= 0 && !['pul', 'ghati', 'patthar'].includes(W.kindAt(-88))) {
       const z = ZONES[zone]; zoneRun = z.gap;
       for (const side of [-1, 1]) {
         const [type, , x] = z.items[(zoneN + (side > 0 ? 2 : 0)) % z.items.length], o = make(type);
@@ -500,10 +500,10 @@ SH.game = (() => {
     W.setStyle(S.data.road); W.setArea(endless ? 0 : SH.level(level).area);
     st.cfg = endless ? endlessCfg() : SH.level(level);
     const c = SH.CARS[S.data.car];
-    st.river = !!st.cfg.river; W.setRiver(st.river);
+    st.river = !!st.cfg.river; W.setRiver(st.river); W.setRoute(endless ? 1 : level);
     equip(S.data.car, S.data.gun, st.river ? SH.BOAT : null);
     Object.assign(st, { running:true, over:false, result:null, score:0, lives:stats(c).lives, maxLives:stats(c).lives, kills:0, coinsRun:0, heat:0, hot:false,
-      cool:0, shield:0, armor:S.data.parts.on.bumper ? 1 : 0, hitstop:0, wob:0, smokeT:0, invul:1.5, firing:false, hitsTaken:0, boss:null, bossDone:false, endT:0, nextBossKills:30, areaTimer:75,
+      cool:0, shield:0, armor:S.data.parts.on.bumper ? 1 : 0, hitstop:0, wob:0, dustT:0, smokeT:0, invul:1.5, firing:false, hitsTaken:0, boss:null, bossDone:false, endT:0, nextBossKills:30, areaTimer:75,
       timers:{ fly:1.2, ground:4, rock:4.5, wall:7, box:14 } });
     Object.assign(st, { magnet:0, coinT:3, magT:12, picked:0 });
     park();
@@ -529,7 +529,7 @@ SH.game = (() => {
   function stop() {
     // beech mein chhorne par bhi coins aur best score save hon
     if (st.cfg) { if (st.endless && !st.over && st.score > S.data.best) S.data.best = st.score; S.write(); }
-    st.running = false; st.firing = false; SH.fx.clear(); SH.fx.damage(0, 0, 0); SH.fx.glow(car.glowList || [], false); st.hitstop = st.wob = 0; clearAll(); st.boss = null; shieldMesh.visible = false; flash.visible = false; car.body.visible = true; park(); SH.sky.reset(); events('boss', null); events('combo', 0); if (st.river) { st.river = false; W.setRiver(false); if (carAssets().every(n => A.gltfs[n])) { equip(); park(); } } }
+    st.running = false; st.firing = false; W.setRoute(null); SH.fx.clear(); SH.fx.damage(0, 0, 0); SH.fx.glow(car.glowList || [], false); st.hitstop = st.wob = 0; clearAll(); st.boss = null; shieldMesh.visible = false; flash.visible = false; car.body.visible = true; park(); SH.sky.reset(); events('boss', null); events('combo', 0); if (st.river) { st.river = false; W.setRiver(false); if (carAssets().every(n => A.gltfs[n])) { equip(); park(); } } }
 
   // gaari ko sidha aur sarak ke beech mein khara karo (menu ke liye)
   function park() {
@@ -671,6 +671,7 @@ SH.game = (() => {
     // bare dhamake: aag wali tasveer
     const s = new T.Sprite(size >= 2.4 ? new T.SpriteMaterial({ map:boomMap, transparent:true, depthWrite:false, rotation:rnd(0, 6) }) : flashMat.clone()); s.position.set(x,y,z); s.scale.set(size,size,1); fxGroup.add(s);
     pops.push({ s, t:0, size });
+    if (size >= 2.4) SH.fx.boom(x, y, z, size);
   }
   let pops = [];
   function addCoins(n) { n = Math.round(n * (1 + stats(SH.CARS[S.data.car]).bonus)); S.data.coins += n; st.coinsRun += n; return n; }
@@ -852,7 +853,14 @@ SH.game = (() => {
     // takkar ke baad gaari rukti hai aur dheere dheere raftar pakarti hai
     const pace = st.slow > 0 ? clamp(1 - st.slow / 1.1, .04, 1) : 1;
     const c = st.cfg, speed = c.speed * (st.nitro > 0 ? 2.1 : 1) * pace;
-    W.update(speed * dt); SH.sky.update(dt, speed); roamers(dt, speed);
+    W.update(speed * dt); SH.sky.update(dt, speed);
+    // pahiyon ke peeche: sarak ke hisab se dhool, barf ya pani
+    if ((st.dustT -= dt) < 0) {
+      st.dustT = .05;
+      const kind = W.kindAt(1.5), snow = W.area === 2;
+      const type = st.river ? 3 : kind === 'mitti' || kind === 'ghati' ? (snow ? 2 : W.area) : kind === 'base' && snow ? 2 : -1;
+      if (type >= 0) for (const s of [-.85, .85]) SH.fx.dust(car.x + s, 2, type, speed);
+    } roamers(dt, speed);
     if (st.endless && (st.weatherT -= dt) < 0) { st.weatherT = 28; weather(['storm','night','clear'][st.weatherK++ % 3]); }
     if (st.nitro > 0) st.nitro -= dt;
     for (const j of jets) { j.visible = st.nitro > 0; if (j.visible) j.scale.setScalar(rnd(1, 1.8)); }

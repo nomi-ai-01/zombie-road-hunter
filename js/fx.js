@@ -4,26 +4,37 @@ SH.fx = (() => {
   let scene, tex = {}, live = [], free = [], car = null, clock = 0;
   const load = n => { const t = new T.TextureLoader().load(`ui/p_${n}.webp`, x => { x.needsUpdate = true; }); t.encoding = T.sRGBEncoding; return t; };
   const additive = (map, color) => new T.SpriteMaterial({ map, color, transparent:true, depthWrite:false, blending:T.AdditiveBlending });
-  let sparkMat, hitMat, fireMats;
+  let sparkMat, hitMat, fireMats, smokeMat, dustMats;
   function init(s) {
     scene = s; for (const n of ['smoke', 'flame', 'spark', 'flame2']) tex[n] = load(n);
     sparkMat = additive(tex.spark, 0xffb040); hitMat = additive(tex.spark, 0xfff2c0);
     fireMats = [additive(tex.flame, 0xff8a20), additive(tex.flame2, 0xff5a10)];
+    const soft = (color, opacity) => new T.SpriteMaterial({ map:tex.smoke, color, opacity, transparent:true, depthWrite:false });
+    smokeMat = soft(0x2a2624, .7); dustMats = [soft(0xc9a477, .5), soft(0x8a6a48, .5), soft(0xf4f8ff, .6), soft(0xbfe4f2, .65)];
   }
-  function add(mat, x, y, z, size, life, vx = 0, vy = 0, vz = 0, g = 0) {
-    if (live.length >= 70) return;
+  function add(mat, x, y, z, size, life, vx = 0, vy = 0, vz = 0, g = 0, grow = 0) {
+    if (live.length >= 90) return;
     const s = free.pop() || new T.Sprite(mat); s.material = mat; s.position.set(x, y, z); s.scale.set(size, size, 1); scene.add(s);
-    live.push({ s, t:0, life, size, vx, vy, vz, g });
+    live.push({ s, t:0, life, size, vx, vy, vz, g, grow });
   }
   function burst(x, y, z, n, power) {
     for (let i = 0; i < n; i++) add(sparkMat, x, y, z, rnd(.45, 1), rnd(.25, .55), rnd(-power, power) * .8, rnd(1, power), rnd(-power, power) * .6, 24);
   }
   const impact = (x, y, z, size = 3) => { add(hitMat, x, y, z, size, .18); burst(x, y, z, 10, 9); };
+  // tyre ke peeche dhool / barf / pani ke chheente (0 ret, 1 keechar, 2 barf, 3 pani)
+  function dust(x, z, type, speed) { add(dustMats[type], x + rnd(-.15, .15), .3, z, rnd(.6, 1), rnd(.45, .7), rnd(-.8, .8), rnd(.6, 1.8), speed * .45, 0, 1.6); }
+  // bara dhamaka: aag ke gole, uthta kala dhuan aur chingariyan
+  function boom(x, y, z, size) {
+    add(hitMat, x, y, z, size * 1.5, .14);
+    for (let i = 0; i < 4; i++) add(fireMats[1], x + rnd(-.3, .3) * size, y + rnd(-.2, .3) * size, z, size * rnd(.4, .7), rnd(.25, .45), rnd(-1, 1), rnd(1, 3), 0, 0, 1.2);
+    for (let i = 0; i < 3; i++) add(smokeMat, x + rnd(-.4, .4) * size, y + rnd(0, .4) * size, z, size * rnd(.45, .65), rnd(.7, 1.1), rnd(-.7, .7), rnd(1.5, 3), 3, 0, 1.3);
+    burst(x, y, z, 8, 10);
+  }
   function tick(dt) {
     for (let i = live.length - 1; i >= 0; i--) {
       const p = live[i]; p.t += dt; const k = p.t / p.life;
       p.vy -= p.g * dt; p.s.position.x += p.vx * dt; p.s.position.y = Math.max(.08, p.s.position.y + p.vy * dt); p.s.position.z += p.vz * dt;
-      const w = p.size * (1 - k * .7); p.s.scale.set(w, w, 1);
+      const w = p.size * (p.grow ? (1 + k * p.grow) * Math.min(1, (1 - k) * 3) : 1 - k * .7); p.s.scale.set(w, w, 1);
       if (k >= 1) { scene.remove(p.s); free.push(p.s); live.splice(i, 1); }
     }
   }
@@ -90,5 +101,5 @@ SH.fx = (() => {
     if (u.door) u.door.rotation.y = -(.55 + Math.sin(clock * 8) * .35);
     if (u.fire) u.fire.forEach((f, i) => { const k = .75 + Math.sin(clock * 17 + i * 2) * .25; f.scale.set(1.25 * k, 1.9 * k, 1); f.material.rotation = Math.sin(clock * 9 + i) * .15; });
   }
-  return { init, burst, impact, tick, clear, glow, dent, bind, damage, smokeMap:() => tex.smoke };
+  return { init, burst, impact, dust, boom, tick, clear, glow, dent, bind, damage, smokeMap:() => tex.smoke };
 })();

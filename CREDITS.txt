@@ -28,3 +28,5 @@ Dinosaurs, snake, spider, rat, frog, wasp, shark, dolphin, whale, tanks (CC0): Q
 Village, city, fort and cloud models (CC0): Quaternius
 
 Smoke, fire and spark textures: Kenney Particle Pack (CC0).
+
+Road textures: ambientCG (CC0): Asphalt010, PavingStones128, Planks021, Ground048, Ground054, Ground033.
