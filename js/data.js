@@ -13,13 +13,13 @@ SH.CONFIG = {
 // backdrop: [model, x, height, z]
 SH.AREAS = [
   { id:'desert', name:'Desert', sky:['#3f7fd0','#a9d3f2','#f4c58a'], fog:0xf0c089, ground:0xd9a866, music:'m_desert',
-    birds:['bird_goose','bird_gull'],
+    birds:['bird_eagle','bird_goose','bird_gull'],
     near:[['n_cactus_tall',3.2,6],['n_cactus_short',1.6,5],['n_rock_largeA',1.2,3],['n_stone_tallC',2.6,2],['x_rocks',1.2,2],['s_tent',2,1],['n_campfire_stones',.6,1],['a_Town_Sign',6,1],['a_Pipes',.9,1],['x_trafficlight',6,1],['a_Wheels_Stack',1.3,1]],
     far:[['deadtrees',7,3],['t_dead',7,3],['c_tower',13,2],['n_rock_tallA',7,3],['n_rock_tallC',9,3],['n_cliff_block_rock',6,2],['a_Water_Tower',11,1],['a_Container_Red',2.8,1],['n_tree_palm',6,2],['n_tree_palmDetailedTall',7,2],['n_new_palm',7,3]],
     tint:{ leaf:0x4f9444, stone:0xb98250 },
     backdrop:[['n_rock_tallC',-42,30,-108],['n_rock_tallA',-20,17,-116],['mountain',34,30,-118],['n_rock_tallC',55,22,-98],['n_rock_tallC',-60,20,-82],['n_rock_tallA',62,26,-70]] },
   { id:'jungle', name:'Jungle', sky:['#1f6f8f','#7fc4c0','#cfe8b8'], fog:0xb7d9ae, ground:0x3f7f38, music:'m_jungle',
-    birds:['bird_goose','bird_gull'],
+    birds:['bird_eagle','bird_goose','bird_gull','z_wasp'],
     near:[['n_plant_bushLarge',1.5,5],['n_plant_bushDetailed',1.3,5],['n_grass_large',.9,6],['n_flower_redA',.8,3],['n_mushroom_red',.8,2],['n_log_large',1,2],['n_rock_largeB',1.4,2],['s_fence',1.1,1],['n_log_stack',1.2,1]],
     far:[['n_tree_palmDetailedTall',8,4],['n_tree_palmDetailedShort',5.5,3],['n_tree_tall',8,3],['n_tree_oak',7,2],['n_tree_default',6,2],['jungletrees',8,4],['t_birch',8,4],['t_green',7,2],['t_oak',8,3],['maple1',8,3],['maple2',7,3],['pines',8,2],['n_new_detailed',8,4],['n_new_fat',7,3],['n_new_oak',8,3],['n_new_palm',7,3]],
     tint:{ leaf:0x2f9a4a, stone:null },
@@ -53,6 +53,16 @@ SH.CARS.push(
   { id:'kc_truck_flat', name:'Flatbed Hauler', price:1500, yaw:Math.PI, lives:5, handling:11, bonus:0.15, dmg:0.15 },
   { id:'kc_race_future', name:'Future Racer', price:2100, yaw:Math.PI, lives:4, handling:14.5, bonus:0.25, dmg:0.15 },
   { id:'kc_delivery', name:'Heavy Delivery', price:2800, yaw:Math.PI, lives:5, handling:13.5, bonus:0.35, dmg:0.3 });
+SH.CARS.push(
+  { id:'kc_tractor', name:'Farm Tractor', price:900, yaw:Math.PI, lives:5, handling:9.5, bonus:.2, dmg:0 },
+  { id:'kc_tractor_police', name:'Police Tractor', price:1700, yaw:Math.PI, lives:6, handling:10, bonus:.2, dmg:.15 },
+  { id:'kc_tractor_shovel', name:'Dozer', price:3200, yaw:Math.PI, lives:8, handling:9.5, bonus:.3, dmg:.4 },
+  { id:'kc_garbage_truck', name:'Garbage Truck', price:3400, yaw:Math.PI, lives:8, handling:9.5, bonus:.4, dmg:.3 });
+SH.CARS.push(
+  { id:'kc_tank1', name:'Green Tank', price:4200, yaw:-Math.PI/2, len:4, tracks:true, lives:9, handling:8.5, bonus:.3, dmg:.6 },
+  { id:'kc_tank2', name:'Desert Tank', price:5200, yaw:-Math.PI/2, len:4, tracks:true, lives:10, handling:8.5, bonus:.35, dmg:.75 },
+  { id:'kc_tank3', name:'Old Sherman', price:6200, yaw:-Math.PI/2, len:3.9, tracks:true, lives:10, handling:9, bonus:.45, dmg:.85 },
+  { id:'kc_tank4', name:'Mega Cannon', price:8000, yaw:-Math.PI/2, len:4.1, tracks:true, lives:11, handling:8, bonus:.5, dmg:1.1 });
 SH.ROADS = [['Tooti sarak (Classic)', 0], ['Saaf highway', 300]];
 SH.PAINTS = [['Original',0xffffff,0],['Ruby',0xff5a4a,200],['Emerald',0x55e07a,200],['Ocean',0x5aa8ff,200],['Gold',0xffc83a,500],['Shadow',0x555566,500],['Candy',0xff77d0,350]];
 SH.SKINS = [['Original',0xffffff,0,0],['Gold',0xffc022,0x553300,600],['Neon',0x33ffcc,0x006655,450],['Lava',0xff4422,0x661100,450],['Ice',0x99ddff,0x113355,450],['Carbon',0x333344,0,300]];
@@ -76,7 +86,7 @@ SH.GUNS = [
   { model:'kb_r',       name:'Titan',     dmg:4.6,   rate:.26,  cost:3400, heat:.095, ammo:'plasma',  mode:'single', len:1.7,  info:'Heavy plasma blast', splash:2.5 }
 ];
 SH.AMMO = {
-  dart:    { model:'gun_dart',    size:.75, stand:true, speed:85, color:'255,170,40' },
+  dart:    { model:'bullet',      size:.55, stand:true, speed:85, color:'255,170,40' },
   plasma:  { model:'gun_plasma',  size:.5,  speed:70, color:'90,220,255' },
   bomb:    { model:'gun_bomb',    size:.55, speed:52, color:'255,90,30' },
   missile: { model:'gun_missile', size:1.1, speed:95, color:'255,230,120' }
@@ -91,8 +101,8 @@ SH.PARTS = [
 SH.POWERS = [ {name:'Shield',price:60}, {name:'Rocket',price:90}, {name:'Repair',price:70}, {name:'Nitro',price:80} ];
 
 SH.MISSIONS = [
-  { id:'fly',   text:'Shoot down {n} flyers',            n:25, reward:80 },
-  { id:'ground',text:'Stop {n} ground enemies',          n:10, reward:80 },
+  { id:'fly',   text:'Shoot down {n} flyers',            n:80, reward:80 },
+  { id:'ground',text:'Stop {n} ground enemies',          n:30, reward:80 },
   { id:'level', text:'Clear {n} levels',                 n:2,  reward:120 },
   { id:'box',   text:'Collect {n} green boxes',          n:2,  reward:90 },
   { id:'power', text:'Use {n} power-ups',                n:3,  reward:70 },
@@ -107,22 +117,27 @@ SH.level = function (n) {
   return {
     n, area, river,
     goal: 30 + n * 2,
-    speed: 16 + n * .34,
+    len: 430,   // sarak ki lambai (second): phir boss, kul ~8 minute
+    speed: 16 + n * .3,
     flyEvery: Math.max(.8, 1.75 - n * .032) * (river ? .75 : 1),
-    groundEvery: n < 2 || river ? 0 : Math.max(2.6, 6.2 - n * .12),
-    rockEvery: Math.max(1.7, 3.4 - n * .07),
+    groundEvery: n < 2 || river ? 0 : Math.max(3.2, 6.2 - n * .11),
+    rockEvery: Math.max(2.1, 3.4 - n * .06),
     carEvery: Math.max(4.5, 8.5 - n * .2),
     wallEvery: n < 3 || river ? 0 : Math.max(4, 9 - n * .16),
     ghosts: n >= 3, ostriches: n >= 2, zombies: n >= 4,
-    enemyHp: 1 + Math.floor((n - 1) / 8) * .6
+    enemyHp: 1 + Math.floor((n - 1) / 8) * .45
   };
 };
 
 SH.boss = function (n) {
+  const b = SH.bossBase(n), d = SH.DINO[n];
+  return d ? Object.assign(b, { kind:'brute', ground:true }, d) : b;
+};
+SH.bossBase = function (n) {
   const area = Math.floor((n - 1) / 10) % 3;
   const hp = 28 + n * 4;
   const big = SH.CONFIG.TRIPO_MODELS ? 'troll' : 'brute', title = big === 'troll' ? 'Troll' : 'Brute';
-  if (n % 10 === 0) return { kind:big, model:n === 20 ? 'orc' : big, name:['Desert','Jungle','Frost'][area] + ' ' + title + ' King', h:6.2, hp:hp*1.35, ground:true };
+  if (n % 10 === 0) return { kind:big, model:big, name:['Desert','Jungle','Frost'][area] + ' ' + title + ' King', h:6.2, hp:hp*1.35, ground:true };
   if (n % 10 === 5) return { kind:'brute', model:n > 10 ? 'brute_skel' : 'brute', name:'Big Brute', h:5.6, hp:hp*1.15, ground:true };
   return [
     { kind:'bird',   model:SH.AREAS[area].birds[0], name:'Giant War Bird', h:4.6, hp, ground:false },
@@ -131,3 +146,12 @@ SH.boss = function (n) {
     { kind:'heli',   model:'heli',    name:'Bomber Chopper', h:3.2, hp, ground:false }
   ][(n - 1) % 4];
 };
+// har area ke apne janwar: hamla karne wale (run), sarak kinare wale (side)
+SH.BEASTS = [
+  { run:['z_bull','z_donkey','z_horse','z_snake','z_spider','z_rat'],   side:['z_horse','z_donkey','z_alpaca','z_shiba'] },
+  { run:['z_stag','z_deer','z_raptor','z_stego','z_snake','z_frog'],    side:['z_cow','z_deer','z_fox','z_apato','z_para'] },
+  { run:['z_wolf','z_husky','z_stag'],                                  side:['z_alpaca','z_husky','z_stag','z_shiba'] }
+];
+SH.FISH = ['z_shark','z_dolphin','z_whale'];
+// khaas boss: dinosaur
+SH.DINO = { 15:{ model:'z_triceratops', name:'Triceratops', h:4 }, 20:{ model:'z_trex', name:'T-Rex King', h:5.6 }, 25:{ model:'orc', name:'Ogre King' } };

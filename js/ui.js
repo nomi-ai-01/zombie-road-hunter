@@ -53,7 +53,7 @@
     if (SH.CONFIG.TRIPO_MODELS) {
       const man = A.animated('police', 1.65, false, 'skin');
       if (c.seat) { man.position.set(c.seat[0], c.seat[1] - 1.65 * .49, c.seat[2]); man.rotation.y = Math.PI; man.userData.play(/Drive/); }
-      else { man.position.set(1.55, 0, .7); man.rotation.y = .6; man.userData.play(/Idle/); }
+      else man.visible = false;
       turn.add(man); crewMixer = man.userData.mixer; crewMixer.update(0);
     }
     // garage ka farsh: tooti sarak ka 3D tukra, asphalt pahiyon ke neeche
@@ -73,7 +73,7 @@
   const tile = (a, icon, label) => `<button class="tile" data-a="${a}">${img(icon, 'ti')}<span>${label}</span></button>`;
   const coins = () => S.data.coins.toLocaleString('en-US');
   const back = () => `<button class="back" data-a="home" aria-label="Back to menu">${img('home', 'bk')}</button>`;
-  const wallet = () => `<div class="wallet">${coins()} coins</div>`;
+  const wallet = () => `<div class="wallet">${coins()}</div>`;
   // ---- khatre ka alert aur screen hilna ----
   const alertBox = $('alert'); let alertT = 0;
   function warn(w) {
@@ -130,11 +130,11 @@
       <div class="push"></div>
       <div class="dock">
       ${btn('play', img('play') + (S.data.unlocked > 1 ? `PLAY · LEVEL ${S.data.unlocked}` : 'PLAY'), 'big')}
-      <div class="tiles">${tile('levels','map','Levels')}${tile('garage','garage','Garage')}${tile('missions','missions','Missions')}${tile('endless','endless','Endless')}${tile('help','help','How to play')}${tile('settings','settings','Settings')}</div>
-      <p class="muted">Best endless score: ${S.data.best.toLocaleString('en-US')}</p></div>`, false,
-      { play:() => startRun(S.data.unlocked, false), endless:() => startRun(1, true), claim:() => { if (gift) { gift.take(); au.sfx('pickup'); toast(`+${gift.coins} coins`); gift = null; } screen.querySelector('.daily').remove(); screen.querySelector('.wallet').textContent = `${coins()} coins`; } });
+      <div class="tiles">${tile('levels','map','Levels')}${tile('garage','garage','Garage')}${tile('missions','missions','Missions')}${tile('endless','endless','Endless')}${tile('help','help','Help')}${tile('settings','settings','Settings')}</div>
+      ${S.data.best ? `<p class="muted">BEST ${S.data.best.toLocaleString('en-US')}</p>` : ''}</div>`, false,
+      { play:() => startRun(S.data.unlocked, false), endless:() => startRun(1, true), claim:() => { if (gift) { gift.take(); au.sfx('pickup'); toast(`+${gift.coins} coins`); gift = null; } screen.querySelector('.daily').remove(); screen.querySelector('.wallet').textContent = coins(); } });
     let gift = S.daily();
-    if (gift) screen.insertAdjacentHTML('beforeend', `<div class="daily"><div class="card"><h2>DAILY REWARD</h2>${img('chest','dc')}<b class="amount">+${gift.coins}</b><div class="muted">Day ${gift.streak} of 7 · come back tomorrow for more</div>${btn('claim','Collect')}</div></div>`);
+    if (gift) screen.insertAdjacentHTML('beforeend', `<div class="daily"><div class="card"><h2>DAILY REWARD</h2>${img('chest','dc')}<b class="amount">+${gift.coins}</b><div class="muted">DAY ${gift.streak}/7</div>${btn('claim','Collect')}</div></div>`);
   }
   function levels() {
     const groups = SH.AREAS.map((area, k) => {
@@ -145,7 +145,7 @@
       }
       return `<div class="area"><div class="banner" style="background-image:url(ui/card_${area.id}.webp)"><b>${area.name}</b><span>Levels ${k * 10 + 1}–${k * 10 + 10}</span></div><div class="levels">${cells}</div></div>`;
     }).join('');
-    show('levels', `${back()}${wallet()}<h2>LEVELS</h2>${groups}${btn('home', img('home') + 'Back','alt')}`, true, { go:i => startRun(i, false) });
+    show('levels', `${back()}${wallet()}<h2>LEVELS</h2>${groups}`, true, { go:i => startRun(i, false) });
     screen.querySelector('.levels .now')?.scrollIntoView({ block:'center' });
   }
   const TABS = [['cars','Cars'],['guns','Guns'],['parts','Parts'],['power','Power-ups'],['skins','Skins']];
@@ -158,17 +158,17 @@
     let body = '';
     if (tab === 'cars') {
       const st = G.stats(c);
-      const cars = SH.CARS.map((x, k) => `<button class="chipcar${k === i ? ' on' : ''}" data-a="car:${k}">${thumb(x.id)}<b>${x.name}</b><small>${S.data.car === k ? 'In use' : S.data.cars.includes(k) ? 'Owned' : x.price + ' coins'}</small></button>`).join('');
-      body = `<div class="muted">${SH.CARS.length} vehicles · swipe to see all</div><div class="cars">${cars}</div>
-        <div class="card"><div class="line">${btn('car:' + ((i + SH.CARS.length - 1) % SH.CARS.length), '◀','alt small')}<div style="text-align:center"><b>${c.name}</b><div class="muted">${i + 1} / ${SH.CARS.length}</div></div>${btn('car:' + ((i + 1) % SH.CARS.length), '▶','alt small')}</div>
+      const cars = SH.CARS.map((x, k) => `<button class="chipcar${k === i ? ' on' : ''}" data-a="car:${k}">${thumb(x.id)}<b>${x.name}</b><small>${S.data.car === k ? '✓ IN USE' : S.data.cars.includes(k) ? 'OWNED' : '🔒 ' + x.price}</small></button>`).join('');
+      body = `<div class="cars">${cars}</div>
+        <div class="card"><div class="line">${btn('car:' + ((i + SH.CARS.length - 1) % SH.CARS.length), '◀','alt small')}<b>${c.name}</b>${btn('car:' + ((i + 1) % SH.CARS.length), '▶','alt small')}</div>
         <div class="line"><span>Lives</span><span>${hearts(st.lives)}</span></div><div class="line"><span>Steering</span><span>${st.handling}</span></div>
-        <div class="line"><span>Coin bonus</span><span>+${Math.round(st.bonus*100)}%</span></div><div class="line"><span>Extra damage</span><span>+${c.dmg}</span></div>
-        ${using ? btn('none','Selected ✓','',true) : owned ? btn('use','Drive this car') : btn('buy', `Unlock · ${c.price}`, '', S.data.coins < c.price)}</div>`;
+        ${st.bonus ? `<div class="line"><span>Coins</span><span>+${Math.round(st.bonus*100)}%</span></div>` : ''}${c.dmg ? `<div class="line"><span>Damage</span><span>+${c.dmg}</span></div>` : ''}
+        ${using ? btn('none','✓ IN USE','',true) : owned ? btn('use','USE') : btn('buy', `BUY · ${c.price}`, '', S.data.coins < c.price)}</div>`;
     } else if (tab === 'guns') {
       body = SH.GUNS.map((g, k) => {
         const have = S.data.guns.includes(k), on = S.data.gun === k, see = (state.garageGun ?? S.data.gun) === k;
-        return `<div class="card item${see ? ' on' : ''}"><div class="line"><button class="pic" data-a="look:${k}" aria-label="See ${g.name}">${thumb(g.model)}</button><div class="info"><button class="name" data-a="look:${k}"><b>${g.name}</b><span class="muted">${g.info}</span><span class="muted">Damage ${(g.dmg * (1 + .15 * (S.data.lv[k] || 0))).toFixed(2)} · ${(1 / g.rate).toFixed(1)} shots/s</span></button>${have ? (S.data.lv[k] >= 3 ? '<span class="muted">Upgrade MAX</span>' : btn('up:' + k, `Upgrade ${(S.data.lv[k] || 0) + 1}/3 · ${200 * ((S.data.lv[k] || 0) + 1)}`, 'small alt', S.data.coins < 200 * ((S.data.lv[k] || 0) + 1))) : ''}${on ? btn('none','Equipped','small',true) : have ? btn('gun:' + k,'Equip','small alt') : btn('gun:' + k, `Buy · ${g.cost}`, 'small', S.data.coins < g.cost)}</div></div></div>`;
-      }).join('') + '<div class="muted">Tap a gun picture to see it on your car.</div>';
+        return `<div class="card item${see ? ' on' : ''}"><div class="line"><button class="pic" data-a="look:${k}" aria-label="See ${g.name}">${thumb(g.model)}</button><div class="info"><button class="name" data-a="look:${k}"><b>${g.name}</b><span class="muted">💥 ${(g.dmg * (1 + .15 * (S.data.lv[k] || 0))).toFixed(1)} · ⚡ ${(1 / g.rate).toFixed(1)}</span></button>${have ? (S.data.lv[k] >= 3 ? '<span class="muted">MAX</span>' : btn('up:' + k, `UP ${(S.data.lv[k] || 0) + 1}/3 · ${200 * ((S.data.lv[k] || 0) + 1)}`, 'small alt', S.data.coins < 200 * ((S.data.lv[k] || 0) + 1))) : ''}${on ? btn('none','✓','small',true) : have ? btn('gun:' + k,'Equip','small alt') : btn('gun:' + k, `Buy · ${g.cost}`, 'small', S.data.coins < g.cost)}</div></div></div>`;
+      }).join('');
     } else if (tab === 'parts') {
       body = SH.PARTS.map((p, k) => {
         const have = S.data.parts.own.includes(p.id), on = S.data.parts.on[p.slot] === p.id;
@@ -178,7 +178,7 @@
       const row = (title, list, one, many, col) => `<div class="muted">${title}</div>` + list.map((x, k) => `<div class="card item"><div class="line"><span style="width:34px;height:34px;border-radius:50%;border:2px solid #fff;background:#${x[1].toString(16).padStart(6,'0')}"></span><b style="flex:1">${x[0]}</b>${S.data[one] === k ? btn('none','Using','small',true) : S.data[many].includes(k) ? btn(one + ':' + k,'Use','small alt') : btn(one + ':' + k, `Buy · ${x[col]}`, 'small', S.data.coins < x[col])}</div></div>`).join('');
       body = row('Car colors', SH.PAINTS, 'paint', 'paints', 2) + row('Gun skins', SH.SKINS, 'skin', 'skins', 3) + '<div class="muted">Sarak (road)</div>' + SH.ROADS.map((x, k) => `<div class="card item"><div class="line"><b style="flex:1">${x[0]}</b>${S.data.road === k ? btn('none','Using','small',true) : S.data.roads.includes(k) ? btn('road:' + k,'Use','small alt') : btn('road:' + k, `Buy · ${x[1]}`, 'small', S.data.coins < x[1])}</div></div>`).join('');
     } else {
-      const WHAT = ['Blocks all hits for 7 seconds','Fires rockets at every enemy','Gives 1 life and fixes the car','5 seconds of super speed: smash through everything'];
+      const WHAT = ['7s protection','Hits all enemies','+1 life','5s super speed'];
       body = SH.POWERS.map((p, k) => `<div class="card item"><div class="line"><span class="pic">${img(ICONS[k], 'thumb')}</span><div class="info"><span class="name"><b>${p.name} × ${S.data.pw[k]}</b><span class="muted">${WHAT[k]}</span></span>${btn('pw:' + k, `Buy · ${p.price}`, 'small', S.data.coins < p.price || S.data.pw[k] >= 99)}</div></div></div>`).join('');
     }
     const tabs = `<div class="tabs">${TABS.map(([id, label]) => `<button class="tab${tab === id ? ' on' : ''}" data-a="tab_${id}">${label}</button>`).join('')}</div>`;
@@ -210,8 +210,8 @@
   }
   function missions() {
     const list = S.missions().map(m => `<div class="card"><div class="line"><span>${m.text.replace('{n}', m.n)}</span><span style="color:#ffd54a">+${m.reward}</span></div>
-      <i class="bar"><b style="width:${Math.round(100 * m.entry.v / m.n)}%"></b></i><div class="muted">${m.entry.done ? 'Done ✓ reward added' : `${m.entry.v} / ${m.n}`}</div></div>`).join('');
-    show('missions', `${back()}${wallet()}<h2>DAILY MISSIONS</h2>${list}<p class="muted">New missions every day.</p>${btn('home', img('home') + 'Back','alt')}`, true);
+      <i class="bar"><b style="width:${Math.round(100 * m.entry.v / m.n)}%"></b></i><div class="muted">${m.entry.done ? '✓ DONE' : `${m.entry.v} / ${m.n}`}</div></div>`).join('');
+    show('missions', `${back()}${wallet()}<h2>MISSIONS</h2>${list}`, true);
   }
   function settings(from) {
     if (from) state.settingsFrom = from; else if (!['settings','credits'].includes(state.view)) state.settingsFrom = state.view;
@@ -242,40 +242,40 @@
       <p><b>Scenery (CC BY 4.0):</b> roadblock by LiliumLetifer; rock by Mykhailo Ohorodnichuk; trees by DJMaesen, Igor_K. and Nicholas-3D; Mountaintop by Matthew Burdette; Mountain Cabin by Alex Safayan.</p>
       <p><b>Road, wrecks and street junk (CC BY 4.0):</b> Zombie Apocalypse Kit by Quaternius; Low Poly PSX Truck by Jorma Rysky; Rocks by Cyprienxld.</p>
       <p><b>Snow and maple (CC BY 4.0, simplified):</b> Snow Trees Pack by EFX; Maple Trees by Jagobo.</p>
-      <p><b>Traffic and new cars (CC0):</b> Kenney Car Kit. <b>Guns (CC0):</b> Kenney Blaster Kit. <b>Skeletons (CC0):</b> KayKit by Kay Lousberg. <b>Orc (CC0):</b> Kenney Mini Dungeon.</p><p><b>Kits and impact sounds (CC0):</b> Kenney.</p><p><b>Troll boss and police driver:</b> generated with Tripo AI (tripo3d.ai).</p>
+      <p><b>Traffic and new cars (CC0):</b> Kenney Car Kit. <b>Guns (CC0):</b> Kenney Blaster Kit. <b>Animals, dinosaurs, sea life, tanks (CC0):</b> Quaternius. <b>New sounds (CC0):</b> rubberduck. <b>Skeletons (CC0):</b> KayKit by Kay Lousberg. <b>Orc (CC0):</b> Kenney Mini Dungeon.</p><p><b>Font:</b> Lilita One by Juan Montoreano (SIL OFL 1.1).</p><p><b>Kits and impact sounds (CC0):</b> Kenney.</p><p><b>Troll boss and police driver:</b> generated with Tripo AI (tripo3d.ai).</p>
       <p><b>Music (CC BY 3.0 / 4.0, compressed):</b> "Air", "Themka", "Sweet Ice", "I didn't do it", "Fate" by Alexandr Zhelanov (soundcloud.com/alexandr-zhelanov).</p><p><b>Engine:</b> three.js (MIT).</p></div>
       ${btn('settings','Back')}</div>`, true);
   }
   function help(start) {
     show('help', `<div class="mid"><h2>HOW TO PLAY</h2><div class="card" style="text-align:left">
-      <p>⇆ <b>Drag</b> anywhere, or use <b>← →</b> / <b>A D</b>, to steer.</p>
-      <p>🔴 Hold <b>FIRE</b> or <b>Space</b> to shoot, or keep <b>AUTO</b> on. Aim is automatic.</p>
-      <p>🌡 Watch the <b>heat bar</b>: an overheated gun stops for a moment.</p>
-      <p>⚡ <b>Shield, Rocket, Repair, Nitro</b> (keys 1, 2, 3, 4).</p>
-      <p>🟩 <b>Green boxes</b> give back a life.</p>
-      <p>⚠ Dodge <b>falling rocks</b> (alert + red mark) and <b>brick walls</b>. Shoot <b>red barrels and bombs</b> to blow up enemies. Take the <b>ramp</b> over broken bridges. Beat the <b>boss</b> to clear the level.</p></div>
-      ${btn('ok', start ? 'Start driving' : 'Got it')}</div>`, true,
+      <p>⇆ <b>Drag</b> / A D: steer</p>
+      <p>🔴 <b>FIRE</b> / Space: shoot</p>
+      <p>⚡ Power buttons: keys 1–4</p>
+      <p>🟩 Green box: +1 life</p>
+      <p>⚠ Red alert: move away</p>
+      <p>🎯 Barrels explode, ramps jump</p></div>
+      ${btn('ok', start ? 'START' : 'OK')}</div>`, true,
       { ok:() => { if (start) { S.data.tut = true; S.write(); resume(); } else home(); } });
   }
 
-  async function startRun(level, endless) {
+  async function startRun(level, endless, from = 0) {
     if (state.busy) return; state.busy = true;
     au.unlock(); G.stop(); calm();
     await SH.ads.show();
     show('loading', '', false);
     await loading(G.assetsFor(level, endless), endless ? 'Endless mode…' : `Level ${level}…`);
-    state.busy = false; state.lastLevel = level; state.endless = endless;
+    state.busy = false; state.lastLevel = level; state.endless = endless; state.from = from;
     drag.id = null; setFire(false); $('bossbar').hidden = true;
     show('play', '', false);
-    G.start(level, endless); G.warm(() => R.compile(scene, camera));
+    G.start(level, endless, from); G.warm(() => R.compile(scene, camera));
     if (!S.data.tut) { G.pause(true); help(true); hud.hidden = true; }
-    else toast(endless ? 'Endless mode: survive!' : `Level ${level} · ${SH.AREAS[SH.level(level).area].name}`);
+    else toast(endless ? 'SURVIVE!' : from ? 'CHECKPOINT ' + from * 4 + '/3' : `LEVEL ${level}`);
   }
   function pause() {
     if (!['play','settings','credits'].includes(state.view) || G.state.over) return;
     G.pause(true); setFire(false); drag.id = null;
     show('pause', `<div class="mid"><h2>PAUSED</h2>${btn('resume', img('play') + 'Resume')}${btn('retry','Restart','alt')}${btn('opts','Settings','alt')}${btn('home', img('home') + 'Quit to menu','alt')}</div>`, true,
-      { resume, retry:() => startRun(state.lastLevel, state.endless), opts:() => settings('pause'), home:() => home() });
+      { resume, retry:() => startRun(state.lastLevel, state.endless, state.from), opts:() => settings('pause'), home:() => home() });
   }
   function resume() { show('play', '', false); G.pause(false); au.unlock(); }
 
@@ -283,19 +283,19 @@
     setFire(false);
     setTimeout(() => {
       if (G.state.result !== r) return;   // player pehle hi aage ja chuka
-      const stats = `<div class="card"><div class="line"><span>Score</span><b>${r.score.toLocaleString('en-US')}</b></div><div class="line"><span>Enemies stopped</span><b>${r.kills}</b></div>
-        <div class="line"><span>Coins earned</span><b style="color:#ffd54a">+${r.coins}</b></div>${r.gift ? `<div class="line"><span>Free power-up</span><b>${r.gift}</b></div>` : ''}</div>`;
+      const stats = `<div class="card"><div class="line"><span>Score</span><b>${r.score.toLocaleString('en-US')}</b></div><div class="line"><span>Kills</span><b>${r.kills}</b></div>
+        <div class="line"><span>Coins</span><b style="color:#ffd54a">+${r.coins}</b></div>${r.gift ? `<div class="line"><span>Gift</span><b>${r.gift}</b></div>` : ''}</div>`;
       const banner = (n, alt) => `<img class="titleart" src="ui/${n}.webp" alt="${alt}">`;
       const stars = n => `<div class="stars">${img('star','bs').repeat(n)}${img('star','bs off').repeat(3 - n)}</div>`;
       let head, main;
       if (r.endless) { head = `${r.record ? '<h2>NEW BEST!</h2>' : banner('gameover','Game over')}<p>Best: ${S.data.best.toLocaleString('en-US')}</p>`; main = btn('retry', img('play') + 'Play again','big'); }
-      else if (!r.win) { head = `${banner('gameover','Game over')}<p>Level ${r.level}</p>`; main = btn('retry', img('play') + 'Try again','big'); }
-      else if (r.level >= SH.CONFIG.LEVELS) { head = `<h2>YOU WIN!</h2>${stars(r.stars)}<p>All ${SH.CONFIG.LEVELS} levels cleared. Now chase a high score.</p>`; main = btn('endless', img('play') + 'Endless mode','big'); }
+      else if (!r.win) { head = `${banner('gameover','Game over')}<p>LEVEL ${r.level}</p>`; main = r.from ? btn('cp', img('play') + `FROM ${r.from * 100}%`,'big') + btn('retry','RESTART','alt') : btn('retry', img('play') + 'TRY AGAIN','big'); }
+      else if (r.level >= SH.CONFIG.LEVELS) { head = `<h2>YOU WIN!</h2>${stars(r.stars)}`; main = btn('endless', img('play') + 'Endless mode','big'); }
       else { head = `${banner('levelclear',`Level ${r.level} clear`)}<p>Level ${r.level}</p>${stars(r.stars)}`; main = btn('next', img('play') + 'Next level','big'); }
-      const revive = !r.win && !G.state.revived ? btn('revive', `Continue here · ${G.REVIVE} coins`, 'alt', S.data.coins < G.REVIVE) : '';
+      const revive = !r.win && !G.state.revived ? btn('revive', `REVIVE · ${G.REVIVE}`, 'alt', S.data.coins < G.REVIVE) : '';
       show(r.win ? 'complete' : 'over', `${wallet()}<div class="mid end">${head}${stats}${r.goals ? `<p class="muted">${r.goals.map(x => (x[1] ? '★ ' : '☆ ') + x[0]).join(' · ')}</p>` : ''}${revive}${main}
         <div class="tiles">${tile('garage','garage','Garage')}${r.win ? tile('retry','play','Replay') : tile('levels','map','Levels')}${tile('home','home','Menu')}</div></div>`, true, {
-        retry:() => startRun(r.level, r.endless), next:() => startRun(r.level + 1, false), endless:() => startRun(1, true),
+        retry:() => startRun(r.level, r.endless), cp:() => startRun(r.level, false, r.from), next:() => startRun(r.level + 1, false), endless:() => startRun(1, true),
         revive:() => { if (G.revive()) { show('play', '', false); au.unlock(); toast('Keep going!'); } },
         garage:() => { G.stop(); calm(); garage(S.data.car); }, levels:() => { G.stop(); calm(); levels(); }, home:() => home() });
     }, 700);
@@ -306,8 +306,9 @@
   const set = (id, v, prop = 'textContent') => { if (hudCache[id + prop] !== v) { hudCache[id + prop] = v; const el = $(id); if (prop === 'width') el.style.width = v; else el[prop] = v; } };
   function drawHud() {
     const s = G.state; if (!s.cfg) return;
-    set('hLevel', s.endless ? `Endless · ${SH.AREAS[s.cfg.area].name}` : `Level ${s.level} · ${s.boss || s.bossDone ? 'BOSS' : Math.min(s.kills, s.cfg.goal) + '/' + s.cfg.goal}`);
-    set('hGoal', (s.endless ? Math.min(100, 100 * (1 - (s.nextBossKills - s.kills) / 35)) : Math.min(100, 100 * s.kills / s.cfg.goal)) + '%', 'width');
+    const way = Math.min(100, Math.floor(100 * (s.dist || 0) / s.cfg.len));
+    set('hLevel', s.endless ? 'ENDLESS' : `LEVEL ${s.level} · ${s.boss || s.bossDone ? 'BOSS' : way + '%'}`);
+    set('hGoal', (s.endless ? Math.min(100, 100 * (1 - (s.nextBossKills - s.kills) / 35)) : way) + '%', 'width');
     set('hScore', s.score.toLocaleString('en-US'));
     set('hLives', hearts(Math.max(0, s.lives), Math.max(0, s.maxLives - s.lives)), 'innerHTML');
     set('hCoins', coins());
@@ -398,7 +399,7 @@
       turn.rotation.y += dt * .5;
       if (crewMixer) crewMixer.update(dt);
       const a = window.innerWidth / window.innerHeight; gCam.aspect = a;
-      const d = a < .8 ? 8.6 / Math.max(a, .42) * .74 : 9.5;
+      const d = (a < .8 ? 8.6 / Math.max(a, .42) * .74 : 9.5) * 1.13;
       gCam.position.set(0, d * .38, d); gCam.lookAt(0, -d * .085, 0);
       // gaari menu ke upar (ya landscape mein baayen) nazar aaye
       if (a > 1.2) { gCam.lookAt(0, .6, 0); gCam.setViewOffset(window.innerWidth, window.innerHeight, window.innerWidth * .24, 0, window.innerWidth, window.innerHeight); } else gCam.setViewOffset(window.innerWidth, window.innerHeight, 0, window.innerHeight * .02, window.innerWidth, window.innerHeight);

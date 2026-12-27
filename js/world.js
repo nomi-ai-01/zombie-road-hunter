@@ -54,7 +54,7 @@ SH.world = (() => {
   const houses = i => i === 0 ? ['ki_a','ki_b','ki_d','ki_r','ki_t'] : ['ks_a','ks_b','ks_c','ks_e','ks_g'];
   function assetsFor(i) {
     const a = SH.AREAS[i];
-    return ['ground', ...ROADS, ...FLAT.map(p => p[0]), ...EDGE.map(p => p[0]), ...BIG.map(p => p[0]), ...a.backdrop.map(p => p[0]), ...a.near.map(p => p[0]), ...a.far.map(p => p[0]), ...(i === 0 ? ['c_city'] : []), ...houses(i)];
+    return ['q_cloud1', 'q_cloud2', 'q_cloud3', 'ground', ...ROADS, ...FLAT.map(p => p[0]), ...EDGE.map(p => p[0]), ...BIG.map(p => p[0]), ...a.backdrop.map(p => p[0]), ...a.near.map(p => p[0]), ...a.far.map(p => p[0]), ...(i === 0 ? ['c_city'] : []), ...houses(i)];
   }
   function rng(seed) { return () => (seed = (seed * 16807) % 2147483647) / 2147483647; }
   function pick(list, r) {

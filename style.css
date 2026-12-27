@@ -1,5 +1,6 @@
+@font-face{font-family:'Lilita One';src:url(ui/font.woff2) format('woff2');font-display:swap}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-html,body{width:100%;height:100%;overflow:hidden;background:#1a2340;color:#fff;font:700 16px system-ui,Segoe UI,Roboto,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+html,body{width:100%;height:100%;overflow:hidden;background:#1a2340;color:#fff;font:400 17px 'Lilita One',system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
 #stage,#stage canvas{position:fixed;inset:0;display:block;width:100%;height:100%}
 [hidden]{display:none!important}
 button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation}
@@ -302,3 +303,13 @@ img{-webkit-user-drag:none}
 #alert.right~#combo,#alert:not([hidden])~#combo{top:calc(158px + env(safe-area-inset-top))}
 #toast{top:calc(158px + env(safe-area-inset-top));font-size:13px;padding:5px 12px}
 #hud:has(#bossbar:not([hidden])) #combo{top:calc(196px + env(safe-area-inset-top))}
+/* likhai: game wala font, gehri kinari ke saath */
+body{font-synthesis:none;letter-spacing:.4px;text-shadow:0 2px 0 #0009}
+.btn{letter-spacing:1px;text-shadow:0 1px 0 #fff8}
+.btn.alt{text-shadow:0 2px 0 #06184a}
+h2{font-size:38px;letter-spacing:3px;color:#ffd23f;-webkit-text-stroke:6px #3a1602;paint-order:stroke fill;text-shadow:0 5px 0 #3a1602,0 0 18px #ff8a0088;filter:none}
+#hLevel,#hScore,#combo,#toast,#fire,.tile span,.tab,.chipcar b,.line b,.amount,.wallet{letter-spacing:1px}
+#fire,#alert b{-webkit-text-stroke:4px #3a0800;paint-order:stroke fill}
+.wallet{font-size:22px}
+*{scrollbar-width:none}
+::-webkit-scrollbar{display:none}

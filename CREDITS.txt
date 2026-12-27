@@ -18,3 +18,11 @@ Troll boss and police driver: generated with Tripo AI (tripo3d.ai).
 Traffic and new cars: Kenney Car Kit (kenney.nl), CC0.
 Guns: Kenney Blaster Kit, CC0. Skeletons: KayKit by Kay Lousberg, CC0. Orc boss: Kenney Mini Dungeon, CC0.
 Buildings, trees, driver: Kenney (CC0).
+
+Font: Lilita One by Juan Montoreano (SIL Open Font License 1.1).
+
+Animals (CC0): Ultimate Animated Animals by Quaternius - https://quaternius.com
+Eagle (CC0): Quaternius, Animal Pack Vol.2 (recoloured).
+Rock, fire, animal and rocket sounds, gunshot (CC0): rubberduck (opengameart.org), trimmed and converted.
+Dinosaurs, snake, spider, rat, frog, wasp, shark, dolphin, whale, tanks (CC0): Quaternius - https://quaternius.com
+Village, city, fort and cloud models (CC0): Quaternius

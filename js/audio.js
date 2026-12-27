@@ -1,7 +1,8 @@
 'use strict';
 SH.audio = (() => {
-  const names = ['shot','hit','hurt','boom','crash','pickup','click','kill','bird','troll_roar','troll_hit','troll_die','bump','alarm','nitro','splash','thunder'];
-  const vol = { shot:.28, hit:.4, hurt:.9, boom:.8, crash:.8, pickup:.8, click:.6, kill:.55, bird:.35, troll_roar:1, troll_hit:.9, troll_die:1, bump:.45, alarm:.5, nitro:.8, splash:.8, thunder:.9 };
+  const names = ['shot','hit','hurt','boom','crash','pickup','click','kill','bird','troll_roar','troll_hit','troll_die','bump','alarm','nitro','splash','thunder',
+    'rockfall','rockbreak','lava','howl','roar','grunt','rocket'];
+  const vol = { shot:.28, hit:.4, hurt:.9, boom:.8, crash:.8, pickup:.8, click:.6, kill:.55, bird:.35, troll_roar:1, troll_hit:.9, troll_die:1, bump:.45, alarm:.5, nitro:.8, splash:.8, thunder:.9, rockfall:.85, rockbreak:.7, lava:.8, howl:.6, roar:.7, grunt:.6, rocket:.85 };
   let eng = null, engBuf = null;
   const engRaw = fetch('audio/engine.wav').then(r => r.ok ? r.arrayBuffer() : null).catch(() => null);
   let ctx = null, gain = null, music = null, current = '', wanted = '', adMute = false, hidden = false;
