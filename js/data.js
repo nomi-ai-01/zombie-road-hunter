@@ -151,7 +151,7 @@ SH.boss = function (n) {
 SH.bossBase = function (n) {
   const area = Math.floor((n - 1) / 10) % 3;
   const hp = (28 + n * 4) * (n === 3 || n === 23 ? .85 : 1);
-  if (n % 10 === 0) return { kind:'brute', model:'brute', name:['Desert','Jungle','Frost'][area] + ' Brute King', h:6.2, hp:hp*1.35, ground:true };
+  if (n % 10 === 0) return { kind:'brute', model:'golem', name:['Desert','Jungle','Frost'][area] + ' Golem King', h:6.2, hp:hp*1.35, ground:true };
   if (n % 10 === 5) return { kind:'brute', model:n > 10 ? 'brute_skel' : 'brute', name:'Big Brute', h:5.6, hp:hp*1.15, ground:true };
   return [
     { kind:'bird',   model:SH.AREAS[area].birds[0], name:'Giant War Bird', h:4.6, hp, ground:false },

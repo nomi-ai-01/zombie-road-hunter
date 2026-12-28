@@ -8,10 +8,11 @@ Source of this list: CREDITS.txt, written when each asset was added. Re-check ea
 - "Jeep" lettering and badges removed from the Night Fox model; tyre brand lettering blurred on the offroad model.
 - Unused model and picture files with no recorded source removed from the game folder.
 
-## Driver characters
+## AI generated characters
 | Item | Status |
 |---|---|
 | assets/driver_boy.glb | GPT picture, then made 3D on Triple 3D (triple3d.ai), owner's screenshot 28 Dec 2026. Their terms, section 6, allow commercial use of generated outputs and claim no ownership of private outputs; no attribution clause found: https://triple3d.ai/terms (read from a copy saved 22 Dec 2026) |
+| assets/golem.glb (King boss) | GPT picture made 3D by the owner; same file naming as the Triple 3D boy. Owner to confirm the site |
 | assets/driver_girl.glb | Same file naming as the boy, so probably the same site. Owner to confirm |
 
 Keep the outputs private on Triple 3D, and save a PDF of the terms page as proof. Terms can change.

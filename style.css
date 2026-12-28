@@ -438,3 +438,7 @@ p,.muted,small,.card,.rcard,#toast,#tip,#alert{text-shadow:var(--exs)}
   .row.two{max-width:340px}
   .row.two .btn{min-height:32px;font-size:12px}
 }
+/* v27: COMBO mission chip ke neeche */
+#hud:has(#goal:not([hidden])) #combo{top:calc(170px + env(safe-area-inset-top))}
+#hud:has(#bossbar:not([hidden])) #combo{top:calc(196px + env(safe-area-inset-top))}
+@media (orientation:landscape) and (max-height:520px){#hud #combo,#hud:has(#goal:not([hidden])) #combo,#hud:has(#bossbar:not([hidden])) #combo{left:12px;right:auto;text-align:left;top:100px}}

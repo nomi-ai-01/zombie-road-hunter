@@ -1,5 +1,5 @@
 // code: network pehle (nayi update foran). Bari files: cache se foran, peeche se taaza.
-const CODE = 'shr-v26', DATA = 'shr-data';
+const CODE = 'shr-v27', DATA = 'shr-data';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n !== CODE && n !== DATA).map(n => caches.delete(n)))).then(() => clients.claim())));
 const get = (e, name) => fetch(e.request).then(res => {

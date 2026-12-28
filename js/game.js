@@ -481,7 +481,7 @@ SH.game = (() => {
     const list = ['lifebox','wall','roadblock','x_wreck','x_couch','rock','ghost','ostrich','zombie','zombie_green','zombie_skel','zombie_skel2','debris_nut','debris_bolt','debris_plate','debris_tire',
       'k_door','k_bumper','gun_smoke','gun_missile','a_Barrel','gun_bomb','r_river','r_bridge','r_path','a_Traffic_Cone', ...WRECKS, ...TRAFFIC, 'y_chunks', 'y_planks', 'v_boat', 'bullet', SH.AMMO[SH.GUNS[S.data.gun].ammo].model, ...carAssets()];
     if (!endless && SH.level(level).river) list.push('ship');
-    if (endless) { list.push('brute', 'brute_skel', 'orc', 'heli', 'z_trex', 'z_triceratops'); SH.AREAS.forEach(a => list.push(...a.birds)); SH.BEASTS.forEach((b, i) => list.push(...beastList(i))); list.push(...SH.FISH, ...ZONE_MODELS); SH.AREAS.forEach((a, i) => list.push(...W.assetsFor(i))); }
+    if (endless) { list.push('brute', 'golem', 'brute_skel', 'orc', 'heli', 'z_trex', 'z_triceratops'); SH.AREAS.forEach(a => list.push(...a.birds)); SH.BEASTS.forEach((b, i) => list.push(...beastList(i))); list.push(...SH.FISH, ...ZONE_MODELS); SH.AREAS.forEach((a, i) => list.push(...W.assetsFor(i))); }
     else { const c = SH.level(level), b = SH.boss(level); list.push(...ZONE_MODELS, b.model, ...beastList(c.area), ...(c.river ? SH.FISH : []), ...SH.AREAS[c.area].birds, ...W.assetsFor(c.area)); }
     list.push('driver_' + S.data.driver);
     return list;
