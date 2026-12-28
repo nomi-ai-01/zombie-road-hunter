@@ -34,7 +34,7 @@
   }
   window.addEventListener('resize', resize);
 
-  const crew = () => SH.CONFIG.TRIPO_MODELS ? ['police'] : [];
+  const crew = () => ['driver'];
   // ---- garage scene ----
   const gScene = new T.Scene(); gScene.background = new T.Color(0x18213d).convertSRGBToLinear();
   gScene.add(new T.HemisphereLight(0xffffff, 0x40385a, 1));
@@ -50,12 +50,10 @@
     turn.clear();
     const built = G.buildCar(i, gi); turn.add(built.group);
     crewMixer = null;
-    if (SH.CONFIG.TRIPO_MODELS) {
-      const man = A.animated('police', 1.65, false, 'skin');
-      if (c.seat) { man.position.set(c.seat[0], c.seat[1] - 1.65 * .49, c.seat[2]); man.rotation.y = Math.PI; man.userData.play(/Drive/); }
-      else man.visible = false;
-      turn.add(man); crewMixer = man.userData.mixer; crewMixer.update(0);
-    }
+    const driver = A.animated('driver', 1.65, false, 'skin');
+    if (c.seat) { driver.position.set(c.seat[0], c.seat[1] - 1.65 * .49, c.seat[2]); driver.rotation.y = Math.PI; driver.userData.play(/Drive/); }
+    else driver.visible = false;
+    turn.add(driver); crewMixer = driver.userData.mixer; crewMixer.update(0);
     // garage ka farsh: tooti sarak ka 3D tukra, asphalt pahiyon ke neeche
     const road = A.instance(A.template('road_crack1', { length:7.5 })); road.scale.y = .3; road.updateMatrixWorld(true);
     const hit = new T.Raycaster(new T.Vector3(2.2, 9, 2.6), new T.Vector3(0, -1, 0)).intersectObject(road, true)[0];
@@ -306,7 +304,7 @@
       <p><b>Scenery (CC BY 4.0):</b> roadblock by LiliumLetifer; rock by Mykhailo Ohorodnichuk; trees by DJMaesen, Igor_K. and Nicholas-3D; Mountaintop by Matthew Burdette; Mountain Cabin by Alex Safayan.</p>
       <p><b>Road, wrecks and street junk (CC BY 4.0):</b> Zombie Apocalypse Kit by Quaternius; Low Poly PSX Truck by Jorma Rysky; Rocks by Cyprienxld.</p>
       <p><b>Snow and maple (CC BY 4.0, simplified):</b> Snow Trees Pack by EFX; Maple Trees by Jagobo.</p>
-      <p><b>Traffic and new cars (CC0):</b> Kenney Car Kit. <b>Guns (CC0):</b> Kenney Blaster Kit. <b>Animals, dinosaurs, sea life, tanks (CC0):</b> Quaternius. <b>New sounds (CC0):</b> rubberduck. <b>Skeletons (CC0):</b> KayKit by Kay Lousberg. <b>Orc (CC0):</b> Kenney Mini Dungeon.</p><p><b>Font:</b> Lilita One by Juan Montoreano (SIL OFL 1.1).</p><p><b>Kits and impact sounds (CC0):</b> Kenney.</p><p><b>Troll boss and police driver:</b> generated with Tripo AI (tripo3d.ai).</p>
+      <p><b>Traffic and new cars (CC0):</b> Kenney Car Kit. <b>Guns (CC0):</b> Kenney Blaster Kit. <b>Animals, dinosaurs, sea life, tanks (CC0):</b> Quaternius. <b>New sounds (CC0):</b> rubberduck. <b>Skeletons (CC0):</b> KayKit by Kay Lousberg. <b>Orc (CC0):</b> Kenney Mini Dungeon.</p><p><b>Font:</b> Lilita One by Juan Montoreano (SIL OFL 1.1).</p><p><b>Kits and impact sounds (CC0):</b> Kenney.</p><p><b>Driver character:</b> AI generated.</p>
       <p><b>Music (CC BY 3.0 / 4.0, compressed):</b> "Air", "Themka", "Sweet Ice", "I didn't do it", "Fate" by Alexandr Zhelanov (soundcloud.com/alexandr-zhelanov).</p><p><b>Engine:</b> three.js (MIT).</p></div>
       ${btn('settings','Back')}</div>`, true);
   }

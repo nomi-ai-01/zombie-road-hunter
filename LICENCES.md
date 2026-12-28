@@ -2,15 +2,21 @@
 
 Source of this list: CREDITS.txt, written when each asset was added. Re-check each source page before release.
 
-## Must fix before earning money
-| Item | Files | Problem | Fix |
-|---|---|---|---|
-| Tripo AI models made on the free plan | assets/troll.glb, assets/police.glb | Tripo's help page says free-plan outputs stay Tripo's and give no commercial rights: https://www.tripo3d.ai/help/privacy-policy/how-to-use-tripo-models-commercially | Set `TRIPO_MODELS: false` in js/data.js (built-in CC0 boss is used, no driver) and delete the two files, or make them again on a paid Tripo plan (upgrading may not cover old models, ask Tripo) |
+## Fixed in v25
+- Tripo free-plan models (troll boss, police driver) removed. The giant bosses now use the CC0 Brute.
+- Car names "Wrangler" and "Renegade" renamed to "Trail Boss" and "Night Fox".
+- "Jeep" lettering and badges removed from the Night Fox model; tyre brand lettering blurred on the offroad model.
+- Unused model and picture files with no recorded source removed from the game folder.
+
+## Confirm before release
+| Item | What to check |
+|---|---|
+| assets/driver.glb | AI generated model given by the game owner. The file does not say which tool or plan made it. File naming looks like Meshy (not proof). If it is Meshy free plan, it is CC BY 4.0 and Meshy must be credited in Credits: https://intercom.help/meshy/en/articles/16102098-can-i-use-meshy-assets-commercially . If it is Tripo free plan, it must not be used. Also make sure the character is not copied from another game |
 
 ## Should check
 | Item | Risk |
 |---|---|
-| Real brand names and shapes: "Wrangler", "Renegade", "Willys" jeeps | The model licence (CC BY) does not cover trademarks. Play Store can reject brand names. Rename the cars before store release |
+| Jeep-style car shapes (Trail Boss, Night Fox, War Horse, others) | Names in the game are now generic, but the model licence (CC BY) does not cover trademarked shapes such as the Jeep grille. Small risk of a complaint |
 | UI pictures made with GPT | Allowed by OpenAI terms as far as we know; check the current terms of the account that made them |
 | Music and weather sounds under CC BY 3.0 / 4.0 | Allowed commercially, but the Credits screen must stay in the game |
 

@@ -2,7 +2,7 @@
 
 Ye kaam aap ke account se honge (Claude aap ka account nahi bana sakta).
 
-1. **Licence theek karein**: LICENCES.md ka "Must fix" hissa.
+1. **Driver model confirm karein**: LICENCES.md ka "Confirm before release" hissa.
 2. **Google Play developer account**: play.google.com/console (ek dafa ki fees). Naye personal account par release se pehle closed testing zaroori hoti hai; Console mein taaza shart dekh lein.
 3. **APK/AAB banayein**: pwabuilder.com par game ka link daalein, "Android" package download karein. Signing key mehfooz rakhein.
 4. **assetlinks.json**: PWABuilder ki di hui file `/.well-known/assetlinks.json` par honi chahiye, domain ke root par. GitHub Pages par iske liye `nomi-ai-01.github.io` naam ki alag repo chahiye (usmein `.nojekyll` bhi).

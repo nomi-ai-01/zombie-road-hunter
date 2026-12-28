@@ -112,12 +112,11 @@ SH.game = (() => {
   const stats = c => ({ handling:(c.handling + (S.data.parts.on.tyre === 'racing' ? 2 : 0)) * (1 + .12 * S.data.up.grip), lives:c.lives + (S.data.parts.on.tyre === 'truck' ? 1 : 0) + S.data.up.armor,
     bonus:c.bonus + (S.data.parts.on.spoiler ? .15 : 0) });
 
-  // ---- police driver: khuli gaari mein baitha, band gaari ho to menu mein saath khara ----
+  // ---- driver: khuli gaari mein baitha, band gaari ho to menu mein saath khara ----
   const OFFICER = 1.65;
   let officer = null;
   function seatDriver(c) {
-    if (!SH.CONFIG.TRIPO_MODELS) return;
-    if (!officer) officer = A.animated('police', OFFICER, shadow, 'skin');
+    if (!officer) officer = A.animated('driver', OFFICER, shadow, 'skin');
     officer.rotation.y = Math.PI; officer.userData.seat = c.seat || null;
     if (c.seat) { officer.position.set(c.seat[0], c.seat[1] - OFFICER * .49, c.seat[2]); car.body.add(officer); officer.userData.play(/Drive/); }
     else { officer.position.set(1.9, 0, .7); officer.rotation.y = .6; car.group.add(officer); officer.userData.play(/Idle/); }
@@ -480,9 +479,9 @@ SH.game = (() => {
     const list = ['lifebox','wall','roadblock','x_wreck','x_couch','rock','ghost','ostrich','zombie','zombie_green','zombie_skel','zombie_skel2','debris_nut','debris_bolt','debris_plate','debris_tire',
       'k_door','k_bumper','gun_smoke','gun_missile','a_Barrel','gun_bomb','r_river','r_bridge','r_path','a_Traffic_Cone', ...WRECKS, ...TRAFFIC, 'y_chunks', 'y_planks', 'v_boat', 'bullet', SH.AMMO[SH.GUNS[S.data.gun].ammo].model, ...carAssets()];
     if (!endless && SH.level(level).river) list.push('ship');
-    if (endless) { list.push('brute', 'brute_skel', 'orc', 'heli', 'z_trex', 'z_triceratops'); if (SH.CONFIG.TRIPO_MODELS) list.push('troll'); SH.AREAS.forEach(a => list.push(...a.birds)); SH.BEASTS.forEach((b, i) => list.push(...beastList(i))); list.push(...SH.FISH, ...ZONE_MODELS); SH.AREAS.forEach((a, i) => list.push(...W.assetsFor(i))); }
+    if (endless) { list.push('brute', 'brute_skel', 'orc', 'heli', 'z_trex', 'z_triceratops'); SH.AREAS.forEach(a => list.push(...a.birds)); SH.BEASTS.forEach((b, i) => list.push(...beastList(i))); list.push(...SH.FISH, ...ZONE_MODELS); SH.AREAS.forEach((a, i) => list.push(...W.assetsFor(i))); }
     else { const c = SH.level(level), b = SH.boss(level); list.push(...ZONE_MODELS, b.model, ...beastList(c.area), ...(c.river ? SH.FISH : []), ...SH.AREAS[c.area].birds, ...W.assetsFor(c.area)); }
-    if (SH.CONFIG.TRIPO_MODELS) list.push('police');
+    list.push('driver');
     return list;
   }
 

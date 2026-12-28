@@ -6,7 +6,6 @@ SH.CONFIG = {
   SAVE_KEY: 'shr_save_v3',
   LEVELS: 30,
   ROAD_LIMIT: 4.3,
-  TRIPO_MODELS: true        // troll boss aur police driver (Tripo se bane). false = Brute boss, koi driver nahi.
 };
 
 // props: [model, height in metres, weight]
@@ -34,12 +33,12 @@ SH.AREAS = [
 
 // front: model ka aage wala rukh (radians se ghuma kar -z karna)
 SH.CARS = [
-  { id:'car_wrangler', name:'Wrangler',   price:0,    yaw:Math.PI,    lives:3, handling:11,   bonus:0,   dmg:0 },
+  { id:'car_wrangler', name:'Trail Boss',   price:0,    yaw:Math.PI,    lives:3, handling:11,   bonus:0,   dmg:0 },
   { id:'car_stylized', name:'Sun Runner', price:250,  yaw:Math.PI/2,  lives:3, handling:13,   bonus:.05, dmg:0 },
   { id:'car_adventure',name:'Adventurer', price:600,  yaw:Math.PI,    lives:4, handling:11.5, bonus:.1,  dmg:0 },
   { id:'car_offroad', seat:[-.33, 1.05, .25],  name:'Rally Beast',price:1000, yaw:Math.PI,    lives:4, handling:13,   bonus:.15, dmg:0 },
   { id:'car_soviet', seat:[-.35, .95, .2],   name:'Old Soldier',price:1500, yaw:-Math.PI/2, lives:5, handling:11,   bonus:.15, dmg:.15 },
-  { id:'car_renegade', name:'Renegade',   price:2100, yaw:Math.PI,    lives:4, handling:14.5, bonus:.25, dmg:.15 },
+  { id:'car_renegade', name:'Night Fox',   price:2100, yaw:Math.PI,    lives:4, handling:14.5, bonus:.25, dmg:.15 },
   { id:'car_willys', seat:[-.35, .95, .25],   name:'War Horse',  price:2800, yaw:Math.PI/2,  lives:5, handling:13.5, bonus:.35, dmg:.3 }
 ];
 // naye 3D cars (Kenney Car Kit, CC0): garage mein bhi, traffic mein bhi
@@ -152,8 +151,7 @@ SH.boss = function (n) {
 SH.bossBase = function (n) {
   const area = Math.floor((n - 1) / 10) % 3;
   const hp = (28 + n * 4) * (n === 3 || n === 23 ? .85 : 1);
-  const big = SH.CONFIG.TRIPO_MODELS ? 'troll' : 'brute', title = big === 'troll' ? 'Troll' : 'Brute';
-  if (n % 10 === 0) return { kind:big, model:big, name:['Desert','Jungle','Frost'][area] + ' ' + title + ' King', h:6.2, hp:hp*1.35, ground:true };
+  if (n % 10 === 0) return { kind:'brute', model:'brute', name:['Desert','Jungle','Frost'][area] + ' Brute King', h:6.2, hp:hp*1.35, ground:true };
   if (n % 10 === 5) return { kind:'brute', model:n > 10 ? 'brute_skel' : 'brute', name:'Big Brute', h:5.6, hp:hp*1.15, ground:true };
   return [
     { kind:'bird',   model:SH.AREAS[area].birds[0], name:'Giant War Bird', h:4.6, hp, ground:false },
