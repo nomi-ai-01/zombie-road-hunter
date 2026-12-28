@@ -101,7 +101,7 @@
     if (fn) fn(arg === undefined ? undefined : +arg);
   });
   const btn = (a, label, cls = '', off = false) => `<button class="btn ${cls}" data-a="${a}"${off ? ' disabled' : ''}>${label}</button>`;
-  const common = { home:() => home(), levels:() => levels(), garage:() => garage(), missions:() => missions(), settings:() => settings(), help:() => help(), credits:() => credits(), trophies:() => trophies(), records:() => trophies('records'), daily:() => daily(), roads:() => roads(), roadsback:() => state.roadsFrom === 'settings' ? settings() : home() };
+  const common = { home:() => home(), levels:() => levels(), garage:() => garage(), missions:() => missions(), settings:() => settings(), help:() => help(), credits:() => credits(), trophies:() => trophies(), records:() => trophies('records'), world:() => trophies('world'), daily:() => daily(), roads:() => roads(), roadsback:() => state.roadsFrom === 'settings' ? settings() : home() };
 
   // ---- loading ----
   const TIPS = ['Press HORN and traffic moves aside.', 'Green boxes give a life back.', 'Shoot barrels to blow up nearby enemies.', 'Upgrade Armor in the Garage for more lives.', 'Finish the level mission for bonus coins.', 'A x5 combo doubles your coins.', 'Watch for the red alert and steer away.', 'Short bursts keep your gun from overheating.'];
@@ -159,12 +159,39 @@
   }
   function trophies(tab = 'awards') {
     const t = S.data.tot, got = SH.ACH.filter(a => S.data.ach[a.id]).length;
-    const body = tab === 'awards' ? SH.ACH.map(a => { const v = Math.min(a.n, t[a.stat] || 0), done = S.data.ach[a.id];
+    const body = tab === 'world' ? worldBody() : tab === 'awards' ? SH.ACH.map(a => { const v = Math.min(a.n, t[a.stat] || 0), done = S.data.ach[a.id];
         return `<div class="card ach${done ? ' done' : ''}">${img(done ? 'star' : 'lock', 'medal')}<div class="info"><b>${a.name}</b><span class="muted">${a.info}</span><i class="bar"><b style="width:${done ? 100 : Math.round(100 * v / a.n)}%"></b></i></div><span class="prize">${done ? '✓' : '+' + a.reward}</span></div>`; }).join('')
       : `<div class="card"><h3>ENDLESS TOP 10</h3>${S.data.board.length ? S.data.board.map((x, k) => `<div class="line"><span>${k + 1}. ${x.date}</span><b>${x.score.toLocaleString('en-US')}</b></div>`).join('') : '<p class="muted">Play Endless mode to set a score.</p>'}</div>
         <div class="card"><h3>YOUR TOTALS</h3>${[['Enemies destroyed','kills'],['Birds shot','birds'],['Bosses beaten','bosses'],['Best combo (10+)','combo'],['Near misses','near'],['Daily wins','daily']].map(([n, k]) => `<div class="line"><span>${n}</span><b>${(t[k] || 0).toLocaleString('en-US')}</b></div>`).join('')}
         <div class="line"><span>Stars</span><b>${Object.values(S.data.stars).reduce((a, b) => a + b, 0)} / ${SH.CONFIG.LEVELS * 3}</b></div></div><p class="muted">Records are saved on this phone.</p>`;
-    show('trophies', `${back()}${wallet()}<h2>TROPHIES</h2><div class="tabs two"><button class="tab${tab === 'awards' ? ' on' : ''}" data-a="trophies">Awards ${got}/${SH.ACH.length}</button><button class="tab${tab === 'records' ? ' on' : ''}" data-a="records">Records</button></div>${body}`, true);
+    show('trophies', `${back()}${wallet()}<h2>TROPHIES</h2><div class="tabs three"><button class="tab${tab === 'awards' ? ' on' : ''}" data-a="trophies">Awards ${got}/${SH.ACH.length}</button><button class="tab${tab === 'records' ? ' on' : ''}" data-a="records">Records</button><button class="tab${tab === 'world' ? ' on' : ''}" data-a="world">World</button></div>${body}`, true, { worldsave });
+    if (tab === 'world') loadWorld();
+  }
+  // ---- World Top 20 ----
+  const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+  const worldBody = () => `<div class="card"><h3>YOUR NAME</h3>
+      <div class="namerow"><input id="pname" type="text" maxlength="16" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" placeholder="2 to 16 letters" value="${esc(S.data.name)}"><button class="btn" data-a="worldsave">${S.data.name ? 'Save' : 'Join'}</button></div>
+      <p class="muted">${S.data.best ? `Your best: ${S.data.best.toLocaleString('en-US')}` : 'Play Endless mode to get on the list.'}<br>Your name and score are shown to everyone.</p></div>
+    <div class="card"><h3>WORLD TOP 20</h3><div id="world"><p class="muted">Loading…</p></div></div>`;
+  let worldAsk = 0;
+  async function loadWorld() {
+    const ask = ++worldAsk;
+    let html, sent = true;
+    // score bhejna fail ho tab bhi list dikhao
+    try { await SH.online.submit(); } catch (e) { sent = false; console.warn(e); }
+    try {
+      const list = await SH.online.top();
+      html = list.length ? list.map((x, k) => `<div class="line${x.name === S.data.name && x.score === S.data.best ? ' me' : ''}"><span>${k + 1}. <bdi>${esc(x.name)}</bdi></span><b>${x.score.toLocaleString('en-US')}</b></div>`).join('') : '<p class="muted">No scores yet. Be the first!</p>';
+      if (!sent) html += '<p class="muted">Your score could not be sent. Try again later.</p>';
+    } catch (e) { console.warn(e); html = '<p class="muted">Cannot reach the leaderboard. Check your internet.</p><button class="btn alt" data-a="world">Try again</button>'; }
+    const box = $('world');
+    if (ask === worldAsk && state.view === 'trophies' && box) box.innerHTML = html;
+  }
+  function worldsave() {
+    const input = $('pname'); if (!input) return;
+    const name = S.cleanName(input.value);
+    if (Array.from(name).length < 2) { toast('Name needs at least 2 letters'); return; }
+    S.data.name = name; S.write(); input.blur(); toast('Name saved'); trophies('world');
   }
   // level ke beech: 3 mein se 1 taqat
   function pick(list) {
@@ -367,7 +394,8 @@
       const banner = (n, alt) => `<img class="titleart" src="ui/${n}.webp" alt="${alt}">`;
       const stars = n => `<div class="stars">${img('star','bs').repeat(n)}${img('star','bs off').repeat(3 - n)}</div>`;
       let head, main;
-      if (r.endless) { head = `${r.record ? '<h2>NEW BEST!</h2>' : banner('gameover','Game over')}<p>Best: ${S.data.best.toLocaleString('en-US')}</p>`; main = btn('retry', img('play') + 'Play again','big'); }
+      if (r.endless) { head = `${r.record ? '<h2>NEW BEST!</h2>' : banner('gameover','Game over')}<p>Best: ${S.data.best.toLocaleString('en-US')}</p>`; main = btn('retry', img('play') + 'Play again','big') + btn('world', S.data.name ? 'WORLD TOP 20' : 'JOIN WORLD RANKING', 'alt');
+        if (S.data.name) SH.online.submit().catch(e => console.warn(e)); }
       else if (r.chal) {
         if (r.win) { head = `<h2>CHALLENGE DONE!</h2>${r.first ? '' : '<p>Reward already collected today</p>'}`; main = btn('retry', img('play') + 'Play again','alt'); }
         else { head = `${banner('gameover','Game over')}<p>DAILY CHALLENGE</p>`; main = btn('retry', img('play') + 'TRY AGAIN','big'); }
@@ -382,7 +410,7 @@
         retry:() => startRun(r.level, r.endless, 0, r.chal), cp:() => startRun(r.level, false, r.from), next:() => startRun(r.level + 1, false), endless:() => startRun(1, true),
         revive:() => { if (G.revive()) { show('play', '', false); au.unlock(); toast('Keep going!'); } },
         adrevive:async () => { if (await SH.ads.rewarded()) { if (G.state.result === r && G.revive(true)) { show('play', '', false); au.unlock(); toast('Keep going!'); } } else toast('No video available right now'); },
-        garage:() => { G.stop(); calm(); garage(S.data.car); }, levels:() => { G.stop(); calm(); levels(); }, home:() => home() });
+        garage:() => { G.stop(); calm(); garage(S.data.car); }, levels:() => { G.stop(); calm(); levels(); }, home:() => home(), world:() => { G.stop(); calm(); trophies('world'); } });
       if (r.win) { au.sfx('fanfare'); confetti(); }
     }, 700);
   }
@@ -459,6 +487,8 @@
   $('bPause').addEventListener('click', () => { au.sfx('click'); pause(); });
   const keys = new Set();
   window.addEventListener('keydown', e => {
+    // naam likhte waqt game ke buttons band
+    if (e.target.tagName === 'INPUT') { if (e.key === 'Enter' && e.target.id === 'pname') worldsave(); return; }
     if (['ArrowLeft','ArrowRight','Space','ArrowUp','ArrowDown'].includes(e.code)) e.preventDefault();
     au.unlock();
     if (e.repeat) return;

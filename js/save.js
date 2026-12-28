@@ -1,7 +1,16 @@
 'use strict';
 SH.save = (() => {
   const fresh = () => ({ coins:0, car:0, cars:[0], gun:0, guns:null, parts:null, pw:[2,2,2,2], auto:true, daily:null, unlocked:1, stars:{}, best:0,
-    tut:false, paint:0, paints:[0], skin:0, skins:[0], lv:{}, sens:1, way:'safar', cam:'normal', up:{}, music:true, sfx:true, vib:true, quality:'auto', mis:null, meter:false, len:'full', driver:'boy', tot:{}, ach:{}, board:[], chal:null });
+    tut:false, paint:0, paints:[0], skin:0, skins:[0], lv:{}, sens:1, way:'safar', cam:'normal', up:{}, music:true, sfx:true, vib:true, quality:'auto', mis:null, meter:false, len:'full', driver:'boy', tot:{}, ach:{}, board:[], chal:null, name:'', pid:'' });
+  // naam: control/ulte-direction wale huroof hata kar 16 tak
+  const cleanName = v => Array.from(String(v || '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff]/g, '').replace(/\s+/g, ' ').trim()).slice(0, 16).join('').trim();
+  const isId = v => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(v);
+  const newId = () => {
+    if (crypto.randomUUID) return crypto.randomUUID();
+    const b = crypto.getRandomValues(new Uint8Array(16)); b[6] = b[6] & 15 | 64; b[8] = b[8] & 63 | 128;
+    const h = Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
+    return `${h.slice(0,8)}-${h.slice(8,12)}-${h.slice(12,16)}-${h.slice(16,20)}-${h.slice(20)}`;
+  };
   let d = fresh();
   const int = (v, lo, hi, def) => Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.floor(v))) : def;
   try {
@@ -43,6 +52,7 @@ SH.save = (() => {
     d.len = d.len === 'short' ? 'short' : 'full'; d.driver = d.driver === 'girl' ? 'girl' : 'boy'; d.meter = !!d.meter;
     d.tot = obj(d.tot); d.ach = obj(d.ach); d.chal = d.chal && typeof d.chal === 'object' ? d.chal : null;
     d.board = (Array.isArray(d.board) ? d.board : []).filter(x => x && Number.isFinite(x.score)).slice(0, 10);
+    d.name = cleanName(d.name); if (Array.from(d.name).length < 2) d.name = ''; d.pid = isId(d.pid) ? d.pid : '';
     // purane khiladi ki taraqqi bhi gino
     d.tot.levels = Math.max(d.tot.levels || 0, d.unlocked - 1); d.tot.endless = Math.max(d.tot.endless || 0, d.best);
   };
@@ -50,8 +60,10 @@ SH.save = (() => {
   const today = () => { const t = new Date(); return `${t.getFullYear()}-${t.getMonth()+1}-${t.getDate()}`; };
   const api = {
     get data() { return d; },
+    cleanName,
+    playerId() { if (!d.pid) { d.pid = newId(); api.write(); } return d.pid; },
     write() { try { localStorage.setItem(SH.CONFIG.SAVE_KEY, JSON.stringify(d)); } catch (e) {} },
-    reset() { const keep = { daily:d.daily, auto:d.auto, music:d.music, sfx:d.sfx, vib:d.vib, sens:d.sens, quality:d.quality, way:d.way, cam:d.cam, meter:d.meter, len:d.len, driver:d.driver }; d = Object.assign(fresh(), keep); tidy(); tidyMore(); api.write(); },
+    reset() { const keep = { daily:d.daily, auto:d.auto, music:d.music, sfx:d.sfx, vib:d.vib, sens:d.sens, quality:d.quality, way:d.way, cam:d.cam, meter:d.meter, len:d.len, driver:d.driver, name:d.name, pid:d.pid }; d = Object.assign(fresh(), keep); tidy(); tidyMore(); api.write(); },
     // rozana inaam: har din aik dafa, lagatar din par zyada
     daily() {
       const day = t => `${t.getFullYear()}-${t.getMonth()+1}-${t.getDate()}`, now = new Date(), y = new Date(now.getTime() - 864e5);

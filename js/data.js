@@ -6,6 +6,9 @@ SH.CONFIG = {
   SAVE_KEY: 'shr_save_v3',
   LEVELS: 30,
   ROAD_LIMIT: 4.3,
+  // online leaderboard (Supabase). Publishable key public hoti hai; table par seedhi access band hai.
+  SUPABASE_URL: 'https://ugnveqpcikinxwfsizro.supabase.co',
+  SUPABASE_KEY: 'sb_publishable_qrSOA72__p1pP_WV19fMJQ__TvzH2Y0',
 };
 
 // props: [model, height in metres, weight]
