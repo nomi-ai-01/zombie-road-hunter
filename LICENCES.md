@@ -8,10 +8,13 @@ Source of this list: CREDITS.txt, written when each asset was added. Re-check ea
 - "Jeep" lettering and badges removed from the Night Fox model; tyre brand lettering blurred on the offroad model.
 - Unused model and picture files with no recorded source removed from the game folder.
 
-## Confirm before release
-| Item | What to check |
+## Driver characters
+| Item | Status |
 |---|---|
-| assets/driver_boy.glb, assets/driver_girl.glb | AI generated models (GPT picture, then 3D) given by the game owner, who says they were not made in Tripo. The files do not say which tool or plan made them. File naming looks like Meshy (not proof). If it is Meshy free plan, it is CC BY 4.0 and Meshy must be credited in Credits: https://intercom.help/meshy/en/articles/16102098-can-i-use-meshy-assets-commercially . If it is Tripo free plan, it must not be used. Also make sure the character is not copied from another game |
+| assets/driver_boy.glb | GPT picture, then made 3D on Triple 3D (triple3d.ai), owner's screenshot 28 Dec 2026. Their terms, section 6, allow commercial use of generated outputs and claim no ownership of private outputs; no attribution clause found: https://triple3d.ai/terms (read from a copy saved 22 Dec 2026) |
+| assets/driver_girl.glb | Same file naming as the boy, so probably the same site. Owner to confirm |
+
+Keep the outputs private on Triple 3D, and save a PDF of the terms page as proof. Terms can change.
 
 ## Should check
 | Item | Risk |
