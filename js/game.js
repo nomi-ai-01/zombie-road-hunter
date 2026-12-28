@@ -116,7 +116,9 @@ SH.game = (() => {
   const OFFICER = 1.65;
   let officer = null;
   function seatDriver(c) {
-    if (!officer) officer = A.animated('driver', OFFICER, shadow, 'skin');
+    const model = 'driver_' + S.data.driver;
+    if (officer && officer.userData.model !== model) { if (officer.parent) officer.parent.remove(officer); officer = null; }
+    if (!officer) { officer = A.animated(model, OFFICER, shadow, 'skin'); officer.userData.model = model; }
     officer.rotation.y = Math.PI; officer.userData.seat = c.seat || null;
     if (c.seat) { officer.position.set(c.seat[0], c.seat[1] - OFFICER * .49, c.seat[2]); car.body.add(officer); officer.userData.play(/Drive/); }
     else { officer.position.set(1.9, 0, .7); officer.rotation.y = .6; car.group.add(officer); officer.userData.play(/Idle/); }
@@ -481,7 +483,7 @@ SH.game = (() => {
     if (!endless && SH.level(level).river) list.push('ship');
     if (endless) { list.push('brute', 'brute_skel', 'orc', 'heli', 'z_trex', 'z_triceratops'); SH.AREAS.forEach(a => list.push(...a.birds)); SH.BEASTS.forEach((b, i) => list.push(...beastList(i))); list.push(...SH.FISH, ...ZONE_MODELS); SH.AREAS.forEach((a, i) => list.push(...W.assetsFor(i))); }
     else { const c = SH.level(level), b = SH.boss(level); list.push(...ZONE_MODELS, b.model, ...beastList(c.area), ...(c.river ? SH.FISH : []), ...SH.AREAS[c.area].birds, ...W.assetsFor(c.area)); }
-    list.push('driver');
+    list.push('driver_' + S.data.driver);
     return list;
   }
 

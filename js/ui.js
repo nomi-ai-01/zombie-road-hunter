@@ -34,7 +34,7 @@
   }
   window.addEventListener('resize', resize);
 
-  const crew = () => ['driver'];
+  const crew = () => ['driver_' + S.data.driver];
   // ---- garage scene ----
   const gScene = new T.Scene(); gScene.background = new T.Color(0x18213d).convertSRGBToLinear();
   gScene.add(new T.HemisphereLight(0xffffff, 0x40385a, 1));
@@ -50,7 +50,7 @@
     turn.clear();
     const built = G.buildCar(i, gi); turn.add(built.group);
     crewMixer = null;
-    const driver = A.animated('driver', 1.65, false, 'skin');
+    const driver = A.animated(crew()[0], 1.65, false, 'skin');
     if (c.seat) { driver.position.set(c.seat[0], c.seat[1] - 1.65 * .49, c.seat[2]); driver.rotation.y = Math.PI; driver.userData.play(/Drive/); }
     else driver.visible = false;
     turn.add(driver); crewMixer = driver.userData.mixer; crewMixer.update(0);
@@ -277,9 +277,15 @@
     const line = (label, a, val) => `<div class="line"><span>${label}</span>${btn(a, val, 'small alt')}</div>`;
     show('settings', `<div class="mid"><h2>SETTINGS</h2><div class="card">
       ${line('Road','roads', roadName())}${line('Camera','cam', {near:'Near',normal:'Normal',far:'Far'}[d.cam])}${line('Music','music', d.music ? 'On' : 'Off')}${line('Sound effects','sfx', d.sfx ? 'On' : 'Off')}${line('Vibration','vib', d.vib ? 'On' : 'Off')}
-      ${line('Steering','sens', {0.7:'Slow',1:'Normal',1.4:'Fast'}[d.sens])}${line('Graphics','quality', {auto:'Auto',high:'High',low:'Low'}[d.quality])}${line('FPS meter','meter', d.meter ? 'On' : 'Off')}${line('Level length','len', d.len === 'short' ? 'Short (3 min)' : 'Full (8 min)')}${line('Play offline','offline', saving ? '…' : offlineSaved() ? '✓ Saved' : 'Download')}</div>
+      ${line('Steering','sens', {0.7:'Slow',1:'Normal',1.4:'Fast'}[d.sens])}${line('Graphics','quality', {auto:'Auto',high:'High',low:'Low'}[d.quality])}${line('Driver','driver', d.driver === 'girl' ? 'Girl' : 'Boy')}${line('FPS meter','meter', d.meter ? 'On' : 'Off')}${line('Level length','len', d.len === 'short' ? 'Short (3 min)' : 'Full (8 min)')}${line('Play offline','offline', saving ? '…' : offlineSaved() ? '✓ Saved' : 'Download')}</div>
       <div class="row">${btn('credits','Credits','alt small')}${state.settingsFrom === 'pause' ? '' : btn('reset', state.confirmReset ? 'Tap again to erase' : 'Reset progress','alt small')}</div>
       ${btn('back','Back')}</div>`, true, {
+      driver:async () => {
+        if (state.busy) return;
+        state.busy = true; d.driver = d.driver === 'girl' ? 'boy' : 'girl'; S.write();
+        try { await A.need(crew()); G.equip(); } catch (e) { toast('Could not load the driver'); }
+        state.busy = false; if (state.view === 'settings') settings();
+      },
       meter:() => { d.meter = !d.meter; meter.min = 999; meterEl.textContent = 'FPS …'; S.write(); settings(); },
       len:() => { d.len = d.len === 'short' ? 'full' : 'short'; S.write(); if (state.settingsFrom === 'pause') toast('Applies from the next level'); settings(); },
       offline:() => offline(),
@@ -304,7 +310,7 @@
       <p><b>Scenery (CC BY 4.0):</b> roadblock by LiliumLetifer; rock by Mykhailo Ohorodnichuk; trees by DJMaesen, Igor_K. and Nicholas-3D; Mountaintop by Matthew Burdette; Mountain Cabin by Alex Safayan.</p>
       <p><b>Road, wrecks and street junk (CC BY 4.0):</b> Zombie Apocalypse Kit by Quaternius; Low Poly PSX Truck by Jorma Rysky; Rocks by Cyprienxld.</p>
       <p><b>Snow and maple (CC BY 4.0, simplified):</b> Snow Trees Pack by EFX; Maple Trees by Jagobo.</p>
-      <p><b>Traffic and new cars (CC0):</b> Kenney Car Kit. <b>Guns (CC0):</b> Kenney Blaster Kit. <b>Animals, dinosaurs, sea life, tanks (CC0):</b> Quaternius. <b>New sounds (CC0):</b> rubberduck. <b>Skeletons (CC0):</b> KayKit by Kay Lousberg. <b>Orc (CC0):</b> Kenney Mini Dungeon.</p><p><b>Font:</b> Lilita One by Juan Montoreano (SIL OFL 1.1).</p><p><b>Kits and impact sounds (CC0):</b> Kenney.</p><p><b>Driver character:</b> AI generated.</p>
+      <p><b>Traffic and new cars (CC0):</b> Kenney Car Kit. <b>Guns (CC0):</b> Kenney Blaster Kit. <b>Animals, dinosaurs, sea life, tanks (CC0):</b> Quaternius. <b>New sounds (CC0):</b> rubberduck. <b>Skeletons (CC0):</b> KayKit by Kay Lousberg. <b>Orc (CC0):</b> Kenney Mini Dungeon.</p><p><b>Font:</b> Lilita One by Juan Montoreano (SIL OFL 1.1).</p><p><b>Kits and impact sounds (CC0):</b> Kenney.</p><p><b>Driver characters:</b> AI generated.</p>
       <p><b>Music (CC BY 3.0 / 4.0, compressed):</b> "Air", "Themka", "Sweet Ice", "I didn't do it", "Fate" by Alexandr Zhelanov (soundcloud.com/alexandr-zhelanov).</p><p><b>Engine:</b> three.js (MIT).</p></div>
       ${btn('settings','Back')}</div>`, true);
   }

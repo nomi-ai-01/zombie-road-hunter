@@ -14,7 +14,7 @@ Snow and maple (CC BY 4.0, simplified): Snow Trees Pack LOWPOLY by EFX; Maple Tr
 Kits and impact sounds (CC0): Kenney.
 Music (CC BY 3.0 / 4.0, compressed): "Air", "Themka", "Sweet Ice", "I didn't do it", "Fate" by Alexandr Zhelanov, https://soundcloud.com/alexandr-zhelanov (opengameart.org).
 Engine: three.js (MIT).
-Driver character: AI generated model supplied by the game owner.
+Driver characters (boy and girl): AI generated models supplied by the game owner.
 Traffic and new cars: Kenney Car Kit (kenney.nl), CC0.
 Guns: Kenney Blaster Kit, CC0. Skeletons: KayKit by Kay Lousberg, CC0. Orc boss: Kenney Mini Dungeon, CC0.
 Buildings, trees, driver: Kenney (CC0).

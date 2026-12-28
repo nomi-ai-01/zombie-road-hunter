@@ -11,7 +11,7 @@ Source of this list: CREDITS.txt, written when each asset was added. Re-check ea
 ## Confirm before release
 | Item | What to check |
 |---|---|
-| assets/driver.glb | AI generated model given by the game owner. The file does not say which tool or plan made it. File naming looks like Meshy (not proof). If it is Meshy free plan, it is CC BY 4.0 and Meshy must be credited in Credits: https://intercom.help/meshy/en/articles/16102098-can-i-use-meshy-assets-commercially . If it is Tripo free plan, it must not be used. Also make sure the character is not copied from another game |
+| assets/driver_boy.glb, assets/driver_girl.glb | AI generated models (GPT picture, then 3D) given by the game owner, who says they were not made in Tripo. The files do not say which tool or plan made them. File naming looks like Meshy (not proof). If it is Meshy free plan, it is CC BY 4.0 and Meshy must be credited in Credits: https://intercom.help/meshy/en/articles/16102098-can-i-use-meshy-assets-commercially . If it is Tripo free plan, it must not be used. Also make sure the character is not copied from another game |
 
 ## Should check
 | Item | Risk |
