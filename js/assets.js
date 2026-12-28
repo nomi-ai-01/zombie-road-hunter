@@ -1,7 +1,7 @@
 'use strict';
 // GLB load karna, ek size/rukh par lana aur material ke hisab se jodna (kam draw calls = kam lag)
 SH.assets = (() => {
-  const T = THREE, loader = new T.GLTFLoader(), cache = new Map(), baked = new Map(), mats = new Map();
+  const T = THREE, loader = new T.GLTFLoader().setMeshoptDecoder(MeshoptDecoder), cache = new Map(), baked = new Map(), mats = new Map();
   const failed = new Set();
   function load(name, tries = 2) {
     if (cache.has(name)) return cache.get(name);

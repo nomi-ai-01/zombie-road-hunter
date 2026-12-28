@@ -164,7 +164,7 @@
       : `<div class="card"><h3>ENDLESS TOP 10</h3>${S.data.board.length ? S.data.board.map((x, k) => `<div class="line"><span>${k + 1}. ${x.date}</span><b>${x.score.toLocaleString('en-US')}</b></div>`).join('') : '<p class="muted">Play Endless mode to set a score.</p>'}</div>
         <div class="card"><h3>YOUR TOTALS</h3>${[['Enemies destroyed','kills'],['Birds shot','birds'],['Bosses beaten','bosses'],['Best combo (10+)','combo'],['Near misses','near'],['Daily wins','daily']].map(([n, k]) => `<div class="line"><span>${n}</span><b>${(t[k] || 0).toLocaleString('en-US')}</b></div>`).join('')}
         <div class="line"><span>Stars</span><b>${Object.values(S.data.stars).reduce((a, b) => a + b, 0)} / ${SH.CONFIG.LEVELS * 3}</b></div></div><p class="muted">Records are saved on this phone.</p>`;
-    show('trophies', `${back()}${wallet()}<h2>TROPHIES</h2><div class="tabs three"><button class="tab${tab === 'awards' ? ' on' : ''}" data-a="trophies">Awards ${got}/${SH.ACH.length}</button><button class="tab${tab === 'records' ? ' on' : ''}" data-a="records">Records</button><button class="tab${tab === 'world' ? ' on' : ''}" data-a="world">World</button></div>${body}`, true, { worldsave });
+    show('trophies', `${back()}${wallet()}<h2>TROPHIES</h2><div class="tabs three"><button class="tab${tab === 'awards' ? ' on' : ''}" data-a="trophies">Awards ${got}/${SH.ACH.length}</button><button class="tab${tab === 'records' ? ' on' : ''}" data-a="records">Records</button><button class="tab${tab === 'world' ? ' on' : ''}" data-a="world">World</button></div>${body}`, true, { worldsave, flag, flagyes });
     if (tab === 'world') loadWorld();
   }
   // ---- World Top 20 ----
@@ -173,7 +173,19 @@
       <div class="namerow"><input id="pname" type="text" maxlength="16" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" placeholder="2 to 16 letters" value="${esc(S.data.name)}"><button class="btn" data-a="worldsave">${S.data.name ? 'Save' : 'Join'}</button></div>
       <p class="muted">${S.data.best ? `Your best: ${S.data.best.toLocaleString('en-US')}` : 'Play Endless mode to get on the list.'}<br>Your name and score are shown to everyone.</p></div>
     <div class="card"><h3>WORLD TOP 20</h3><div id="world"><p class="muted">Loading…</p></div></div>`;
-  let worldAsk = 0;
+  let worldAsk = 0, worldRows = [];
+  // report: is phone par foran chhupao, aur server ko batao
+  function flag(k) {
+    const x = worldRows[k], box = $('world'); if (!x || !box) return;
+    worldAsk++;
+    box.innerHTML = `<p>Report and hide <b><bdi>${esc(x.name)}</bdi></b>?</p><div class="row two">${btn('flagyes:' + k, 'Report', 'small')}${btn('world', 'Cancel', 'small alt')}</div>`;
+  }
+  function flagyes(k) {
+    const x = worldRows[k]; if (!x) return;
+    S.data.hid.push(x.ref || x.name); S.write();
+    if (x.ref) SH.online.report(x.ref).catch(e => console.warn(e));
+    toast('Reported and hidden'); trophies('world');
+  }
   async function loadWorld() {
     const ask = ++worldAsk;
     let html, sent = true;
@@ -181,7 +193,9 @@
     try { await SH.online.submit(); } catch (e) { sent = false; console.warn(e); }
     try {
       const list = await SH.online.top();
-      html = list.length ? list.map((x, k) => `<div class="line${x.name === S.data.name && x.score === S.data.best ? ' me' : ''}"><span>${k + 1}. <bdi>${esc(x.name)}</bdi></span><b>${x.score.toLocaleString('en-US')}</b></div>`).join('') : '<p class="muted">No scores yet. Be the first!</p>';
+      worldRows = list.filter(x => !S.data.hid.includes(x.ref || x.name) && !S.rude(x.name));
+      html = worldRows.length ? worldRows.map((x, k) => { const me = x.name === S.data.name && x.score === S.data.best;
+        return `<div class="line${me ? ' me' : ''}"><span>${k + 1}. <bdi>${esc(x.name)}</bdi></span><b>${x.score.toLocaleString('en-US')}</b>${me ? '<i class="flag"></i>' : `<button class="flag" data-a="flag:${k}" aria-label="Report name">⚑</button>`}</div>`; }).join('') : '<p class="muted">No scores yet. Be the first!</p>';
       if (!sent) html += '<p class="muted">Your score could not be sent. Try again later.</p>';
     } catch (e) { console.warn(e); html = '<p class="muted">Cannot reach the leaderboard. Check your internet.</p><button class="btn alt" data-a="world">Try again</button>'; }
     const box = $('world');
@@ -191,6 +205,7 @@
     const input = $('pname'); if (!input) return;
     const name = S.cleanName(input.value);
     if (Array.from(name).length < 2) { toast('Name needs at least 2 letters'); return; }
+    if (S.rude(name)) { toast('Please choose another name'); return; }
     S.data.name = name; S.write(); input.blur(); toast('Name saved'); trophies('world');
   }
   // level ke beech: 3 mein se 1 taqat
@@ -341,7 +356,7 @@
       <p><b>Music (CC BY 3.0 / 4.0, compressed):</b> "Air", "Themka", "Sweet Ice", "I didn't do it", "Fate" by Alexandr Zhelanov (soundcloud.com/alexandr-zhelanov).</p><p><b>Engine:</b> three.js (MIT).</p></div>
       ${btn('settings','Back')}</div>`, true);
   }
-  function help(start) {
+  function help() {
     show('help', `<div class="mid"><h2>HOW TO PLAY</h2><div class="card" style="text-align:left">
       <p>⇆ <b>Drag</b> / A D: steer</p>
       <p>🔴 <b>FIRE</b> / Space: shoot</p>
@@ -350,9 +365,42 @@
       <p>⚠ Red alert: move away</p>
       <p>📣 <b>HORN</b> / H: move traffic aside</p>
       <p>🎯 Barrels explode, ramps jump</p></div>
-      ${btn('ok', start ? 'START' : 'OK')}</div>`, true,
-      { ok:() => { if (start) { S.data.tut = true; S.write(); resume(); } else home(); } });
+      ${btn('ok', 'OK')}</div>`, true,
+      { ok:() => home() });
   }
+
+  function intro(level, endless, from, chal) {
+    const goal = G.state.goal, mod = chal && SH.MODS.find(m => m.id === chal.mod);
+    state.intro = INTRO;
+    banner(chal ? 'CHALLENGE' : endless ? 'ENDLESS' : `LEVEL ${level}`, mod ? `${mod.name}: ${mod.info}` : goal ? `Mission: ${goal.text}  +${goal.reward}` : 'Survive as long as you can', () => banner('GO!', from ? 'From checkpoint' : SH.AREAS[endless ? 0 : SH.level(level).area].name, null, 'go'));
+  }
+  // ---- pehli baar: khel ke andar sikhao ----
+  const COACH = [
+    { at:'', text:'Drag left or right to steer', done:c => c.moved > 2.5 },
+    { at:'fire', text:'Hold FIRE to shoot', done:c => c.fired > .6 },
+    { at:'bHorn', text:'Tap HORN to move traffic aside', done:() => G.state.hornT > 0 },
+    { at:'powers', text:'Tap a power button when in trouble', done:c => S.data.pw.reduce((s, n) => s + n, 0) < c.powers || c.t > 7 },
+    { at:'', text:'Red alert means move away. Go!', done:c => c.t > 2.5 },
+  ];
+  let coach = null;
+  function coachStart() { G.state.coach = true; coach = { step:-1 }; coachNext(); }
+  function coachNext() {
+    document.querySelector('.glow')?.classList.remove('glow');
+    const s = COACH[++coach.step];
+    if (!s) { S.data.tut = true; S.write(); coachStop(); intro(state.lastLevel, state.endless, state.from, state.chal); return; }
+    Object.assign(coach, { t:0, moved:0, fired:0, x:G.car.x, powers:S.data.pw.reduce((a, n) => a + n, 0) });
+    $('coach').querySelector('b').textContent = s.text; $('coach').hidden = false;
+    if (s.at) $(s.at).classList.add('glow');
+  }
+  function coachStop() { coach = null; G.state.coach = false; $('coach').hidden = true; document.querySelector('.glow')?.classList.remove('glow'); }
+  function coachTick(dt) {
+    if (!coach || state.view !== 'play' || !G.state.running) return;
+    coach.t += dt; coach.moved += Math.abs(G.car.x - coach.x); coach.x = G.car.x;
+    if (G.state.firing) coach.fired += dt;
+    // har step kam az kam 1 second dikhe
+    if (coach.t > 1 && COACH[coach.step].done(coach)) coachNext();
+  }
+  $('coachSkip').addEventListener('click', () => { au.sfx('click'); coach.step = COACH.length; coachNext(); });
 
   async function startRun(level, endless, from = 0, chal = null) {
     if (state.busy) return; state.busy = true;
@@ -364,12 +412,9 @@
     drag.id = null; setFire(false); $('bossbar').hidden = true;
     show('play', '', false);
     G.start(level, endless, from, chal); G.warm(() => R.compile(scene, camera));
-    if (!S.data.tut) { G.pause(true); help(true); hud.hidden = true; }
-    else {
-      const goal = G.state.goal, mod = chal && SH.MODS.find(m => m.id === chal.mod);
-      state.intro = INTRO;
-      banner(chal ? 'CHALLENGE' : endless ? 'ENDLESS' : `LEVEL ${level}`, mod ? `${mod.name}: ${mod.info}` : goal ? `Mission: ${goal.text}  +${goal.reward}` : 'Survive as long as you can', () => banner('GO!', from ? 'From checkpoint' : SH.AREAS[endless ? 0 : SH.level(level).area].name, null, 'go'));
-    }
+    coachStop();
+    if (!S.data.tut) coachStart();
+    else intro(level, endless, from, chal); 
   }
   function pause() {
     if (!['play','settings','credits','roads'].includes(state.view) || G.state.over) return;
@@ -575,6 +620,7 @@
     const playing = ['play','pause','pick','over','complete'].includes(state.view) || (state.view === 'help' && G.state.cfg) || state.settingsFrom === 'pause' && ['settings','credits','roads'].includes(state.view);
     { const run = state.view === 'play' && G.state.running && !state.adPaused, kind = run ? W.kindAt(0) : '';
       au.tyre(!run ? '' : G.state.river ? 'water' : kind === 'pul' ? 'wood' : kind === 'pakki' ? 'road' : 'gravel', run ? (kind === 'patthar' ? 1.35 : kind === 'base' ? 1.1 : 1) * (.7 + G.state.cfg.speed / 55) : 0); }
+    coachTick(dt);
     if (state.view !== 'pause') G.officerTick(dt, !!playing);
     if (playing) {
       const cx = G.car.x * .6;

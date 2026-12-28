@@ -18,6 +18,6 @@ Ads chalu karne se pehle privacy.html update karein.
 ## Online leaderboard
 World Top 20 Supabase par hai (`js/online.js`, table `scores`). Play Store se pehle:
 - Data safety form mein "name (user ID)" aur "app activity (score)" declare karein; "no data collected" ab sahi nahi.
-- Naam khiladi khud likhte hain, is liye Play ki UGC policy lag sakti hai: naam report karne ka tareeqa aur gande naam hatane ka intezam chahiye.
+- Naam khiladi khud likhte hain, is liye Play ki UGC policy lag sakti hai: game mein gande alfaz ka filter aur report button maujood hai. Reports Supabase ki `reports` table mein dekhein aur `scores` table mein us naam ka `hidden` = true kar dein (delete karne se wo dobara aa sakta hai). Iske liye `supabase/moderation.sql` aik dafa chalana zaroori hai.
 - Score phone se aata hai, is liye koi jaan-boojh kar jhoota score bhej sakta hai. Jhooti entry Supabase ke Table Editor se delete karein.
 - Free project kuch din istemal na ho to pause ho sakta hai; Supabase dashboard se dobara chalu karein.

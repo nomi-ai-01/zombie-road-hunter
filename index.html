@@ -7,7 +7,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#1a2340">
-<link rel="stylesheet" href="style.css?v=28">
+<link rel="stylesheet" href="style.css?v=29">
 </head>
 <body>
 <div id="stage"></div>
@@ -30,6 +30,7 @@
   <button id="bHorn" aria-label="Horn">HORN</button>
   <div id="goal" hidden><small></small><b></b></div>
   <button id="fire">FIRE</button>
+  <div id="coach" hidden><b></b><button id="coachSkip">SKIP</button></div>
 </div>
 <div id="fps" hidden>FPS …</div>
 <div id="toast"></div>
@@ -41,18 +42,19 @@
 <script src="lib/three.min.js"></script>
 <script src="lib/GLTFLoader.js"></script>
 <script src="lib/SkeletonUtils.js"></script>
-<script src="js/data.js?v=28"></script>
-<script src="js/save.js?v=28"></script>
-<script src="js/audio.js?v=28"></script>
-<script src="js/assets.js?v=28"></script>
-<script src="js/roads.js?v=28"></script>
-<script src="js/world.js?v=28"></script>
-<script src="js/sky.js?v=28"></script>
-<script src="js/fx.js?v=28"></script>
-<script src="js/game.js?v=28"></script>
-<script src="js/ads.js?v=28"></script>
-<script src="js/online.js?v=28"></script>
-<script src="js/ui.js?v=28"></script>
+<script src="lib/meshopt_decoder.js"></script>
+<script src="js/data.js?v=29"></script>
+<script src="js/save.js?v=29"></script>
+<script src="js/audio.js?v=29"></script>
+<script src="js/assets.js?v=29"></script>
+<script src="js/roads.js?v=29"></script>
+<script src="js/world.js?v=29"></script>
+<script src="js/sky.js?v=29"></script>
+<script src="js/fx.js?v=29"></script>
+<script src="js/game.js?v=29"></script>
+<script src="js/ads.js?v=29"></script>
+<script src="js/online.js?v=29"></script>
+<script src="js/ui.js?v=29"></script>
 <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
 </body>
 </html>

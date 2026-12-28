@@ -743,7 +743,7 @@ SH.game = (() => {
   }
   function vibrate(ms) { if (S.data.vib && navigator.vibrate) try { navigator.vibrate(ms); } catch (e) {} }
   function hurt() {
-    if (!st.running || st.invul > 0 || st.shield > 0 || st.nitro > 0 || st.air > 0 || st.over || st.bossDone) return false;
+    if (!st.running || st.coach || st.invul > 0 || st.shield > 0 || st.nitro > 0 || st.air > 0 || st.over || st.bossDone) return false;
     st.combo = 0; st.comboT = 0; events('combo', 0);
     if (st.armor > 0) { st.armor = 0; st.invul = 1.4; jolt(); events('pop', { x:car.x, y:2.6, z:0, text:'BUMPER!', big:true }); SH.audio.sfx('crash'); vibrate(60); events('toast','Steel bumper took the hit!'); sparks(car.x, .8, -1.8, 10, 6); return true; }
     st.lives--; st.hitsTaken++; st.invul = 1.4; jolt(); events('pop', { x:car.x, y:2.8, z:0, text:'-1 ❤', big:true }); breakPart(st.maxLives - st.lives); SH.audio.sfx('hurt'); vibrate(90); events('hurt'); events('hud');

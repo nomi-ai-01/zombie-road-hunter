@@ -447,3 +447,13 @@ p,.muted,small,.card,.rcard,#toast,#tip,#alert{text-shadow:var(--exs)}
 #hud:has(#goal:not([hidden])) #combo{top:calc(170px + env(safe-area-inset-top))}
 #hud:has(#bossbar:not([hidden])) #combo{top:calc(196px + env(safe-area-inset-top))}
 @media (orientation:landscape) and (max-height:520px){#hud #combo,#hud:has(#goal:not([hidden])) #combo,#hud:has(#bossbar:not([hidden])) #combo{left:12px;right:auto;text-align:left;top:100px}}
+
+/* pehli baar wali rehnumai */
+#coach{position:absolute;left:50%;top:27%;transform:translateX(-50%);width:min(330px,86vw);display:flex;flex-direction:column;align-items:center;gap:8px;background:#0d1430e6;border:2px solid #ffd54a;border-radius:16px;padding:12px 14px;text-align:center;font-size:19px;z-index:6;pointer-events:none}
+#coach[hidden]{display:none}
+#coachSkip{pointer-events:auto;font:inherit;font-size:13px;color:#cfd6ff;background:none;border:1px solid #ffffff50;border-radius:10px;padding:5px 16px}
+#hud .glow{animation:coachglow .8s ease-in-out infinite alternate;border-radius:18px}
+@keyframes coachglow{from{box-shadow:0 0 0 2px #ffd54a,0 0 6px #ffd54a}to{box-shadow:0 0 0 6px #ffd54a,0 0 28px #ffd54a}}
+@media (orientation:landscape) and (max-height:420px){#coach{top:30%;font-size:15px;padding:8px 10px}}
+#world .flag{flex:none;width:28px;height:24px;background:none;border:0;color:#ffffff90;font-size:16px;font-style:normal;padding:0}
+#world .line span{flex:1;text-align:left}
