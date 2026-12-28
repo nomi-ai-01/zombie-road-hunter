@@ -21,7 +21,7 @@
     const q = S.data.quality, had = shadows;
     tier = force ?? (q === 'low' ? 2 : 0);
     shadows = tier === 0;
-    R.setPixelRatio(Math.min(window.devicePixelRatio || 1, [1.6, 1.25, .85][tier]));
+    R.setPixelRatio(Math.min(window.devicePixelRatio || 1, [2, 1.6, 1.2][tier]));
     R.shadowMap.enabled = shadows; sun.castShadow = shadows;
     if (had !== shadows) scene.traverse(o => { if (o.material) o.material.needsUpdate = true; });
     resize();
@@ -591,7 +591,7 @@
     fps.n++; fps.t += raw;
     if (fps.t < 3) return;
     const avg = fps.n / fps.t; fps.n = fps.t = 0;
-    if (avg < 42 && tier < 2) { applyQuality(tier + 1); fps.good = 0; }
+    if (avg < 38 && tier < 2) { applyQuality(tier + 1); fps.good = 0; }
     else if (avg > 57 && tier > 0 && fps.ups < 1) { if (++fps.good >= 6) { fps.ups++; fps.good = 0; applyQuality(tier - 1); } }
     else fps.good = 0;
   }
@@ -632,12 +632,12 @@
         camera.position.set(cx + Math.sin(a) * (cz - 2.3 * e), cy - 2.4 * e, Math.cos(a) * (cz - 2.3 * e)); look.set(cx * .8 * (1 - e) + G.car.x * e, 1.15 - .2 * e, -9 * (1 - e));
       }
       if (state.shake > 0) { state.shake -= dt; camera.position.x += (Math.random() - .5) * state.shake; camera.position.y += (Math.random() - .5) * state.shake; }
-    } else { const a = Math.sin(clock * .25) * .12 + .6; camera.position.set(Math.sin(a) * 7.8, 3.5, Math.cos(a) * 7.8); look.set(0, 1.05, 0); }
+    } else { const a = Math.sin(clock * .25) * .12 + .6; const tall = window.innerHeight >= window.innerWidth, d = tall ? 10.2 : 7.8; camera.position.set(Math.sin(a) * d, tall ? 4.25 : 3.5, Math.cos(a) * d); look.set(0, 1.05, 0); }
     // menu mein gaari ko buttons se bachane ke liye tasveer upar (ya landscape mein baayen) khiskao
     { const w = window.innerWidth, h = window.innerHeight;
       if (playing) { if (camera.view && camera.view.enabled) camera.clearViewOffset(); }
       else if (w > h) camera.setViewOffset(w, h, w * .22, 0, w, h);
-      else camera.setViewOffset(w, h, 0, h * .09, w, h); }
+      else camera.setViewOffset(w, h, 0, h * .135, w, h); }
     camera.lookAt(look);
     if (playing && state.view === 'play' && quake.t > 0) {
       const k = quake.power * Math.max(0, quake.t / quake.len); quake.t -= dt;

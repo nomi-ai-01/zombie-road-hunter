@@ -343,7 +343,7 @@ h2{font-size:38px;letter-spacing:3px;color:#ffd23f;-webkit-text-stroke:6px #3a16
 #hud:not(.endless) .top .chip.grow .bar::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(20% - 2px),#ffffffb0 calc(20% - 2px) 20%)}
 
 /* ======== 3D andaaz: har lafz ubhra hua, har cheez mein gehrai ======== */
-:root{--ex:0 1px 0 #7a4300,0 2px 0 #663700,0 3px 0 #522c00,0 4px 0 #3f2200,0 6px 8px #000b;--exw:0 1px 0 #7d8499,0 2px 0 #4a5068,0 3px 0 #2a2f45,0 5px 6px #000b;--exs:0 1px 0 #20243a,0 2px 0 #10131f,0 3px 4px #000a}
+:root{--ex:0 1px 0 #7a4300,0 2px 0 #663700,0 3px 0 #522c00,0 4px 0 #3f2200,0 6px 8px #000b;--exw:0 2px 0 #10131fe6;--exs:0 1px 2px #000c}
 h1,h2,h3,#banner b,.amount{color:#ffd84a;text-shadow:var(--ex);letter-spacing:2px}
 .btn,#fire,#bHorn,.tab,.tile span,.chipcar b,.line b,.line>span,.chip,#hLevel,#hScore,.wallet,#combo,#speed b,#pops span,.name b,#goal b{text-shadow:var(--exw)}
 p,.muted,small,.card,.rcard,#toast,#tip,#alert{text-shadow:var(--exs)}

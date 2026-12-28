@@ -787,11 +787,11 @@ SH.game = (() => {
     }
   }
   const goalValue = () => !st.goal ? 0 : ({ kills:st.kills, birds:st.birds, coins:st.picked, combo:st.bestCombo })[st.goal.type];
-  // horn: aage wali gaari raasta chhor deti hai
+  // horn: aage wali chalti gaari raasta chhor deti hai; khari (kharab) gaari nahi hilti
   function horn() {
     if (!st.running || st.hornT > 0) return false;
     st.hornT = 2.5; SH.audio.sfx('horn'); events('pop', { x:car.x, y:3, z:-1, text:'BEEP!' });
-    for (const h of hazards) if (h.kind === 'car' && !h.hit && h.z < -2 && h.z > -50 && Math.abs(h.x - car.x) < 2.6) h.dodge = h.x >= car.x ? (h.x > 2 ? -1 : 1) : (h.x < -2 ? 1 : -1);
+    for (const h of hazards) if (h.kind === 'car' && (h.own || h.behind) && !h.hit && h.z < -2 && h.z > -50 && Math.abs(h.x - car.x) < 2.6) h.dodge = h.x >= car.x ? (h.x > 2 ? -1 : 1) : (h.x < -2 ? 1 : -1);
     return true;
   }
   function finish(win) {
