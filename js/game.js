@@ -51,7 +51,7 @@ SH.game = (() => {
   function setShadows(v) { shadow = v; }
 
   // ---- car aur gun ----
-  function equip(ci = S.data.car, gi = S.data.gun, ride = null) {
+  function equip(ci = S.data.car, gi = S.data.gun, ride = st.river ? SH.BOAT : null) {
     const c = ride || SH.CARS[ci];
     car.body.clear(); const built = buildCar(ride || ci, gi, shadow); car.body.add(built.group); car.wheels = built.wheels; car.tpl = built.tpl;
     // nuqsaan dikhane ke liye is gaari ke apne material
@@ -559,7 +559,7 @@ SH.game = (() => {
   }
   function stop() {
     // beech mein chhorne par bhi coins aur best score save hon
-    if (st.cfg) { if (st.endless && !st.over && st.score > S.data.best) S.data.best = st.score; S.write(); }
+    if (st.cfg) { if (st.endless && !st.over && st.score > 0) { if (st.score > S.data.best) S.data.best = st.score; S.progress('endless', st.score, true); S.stat('endless', st.score, true); S.record(st.run, st.score); st.over = true; } S.write(); }
     st.running = false; st.firing = false; W.setRoute(null); SH.fx.clear(); SH.fx.damage(0, 0, 0); SH.fx.glow(car.glowList || [], false); st.hitstop = st.wob = 0; clearAll(); st.boss = null; shieldMesh.visible = false; flash.visible = false; car.body.visible = true; park(); SH.sky.reset(); events('boss', null); events('combo', 0); if (st.river) { st.river = false; W.setRiver(false); if (carAssets().every(n => A.gltfs[n])) { equip(); park(); } } }
 
   // gaari ko sidha aur sarak ke beech mein khara karo (menu ke liye)
@@ -970,7 +970,7 @@ SH.game = (() => {
       if ((st.hudT = (st.hudT || 0) - dt) <= 0) { st.hudT = .4; events('hud'); }
       if (!st.perkAsked && st.dist >= c.len * .5 && !st.air) { st.perkAsked = true; offerPerk(); }
     }
-    if (st.pickT > 0 && !st.boss && (st.pickT -= dt) <= 0 && !st.air) offerPerk();
+    if (st.pickT > 0 && !st.boss && (st.pickT -= dt) <= 0) { if (st.air) st.pickT = .1; else offerPerk(); }
     // spawn
     const t = st.timers;
     // level aage barhne ke saath tez

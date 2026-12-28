@@ -455,7 +455,7 @@
         retry:() => startRun(r.level, r.endless, 0, r.chal), cp:() => startRun(r.level, false, r.from), next:() => startRun(r.level + 1, false), endless:() => startRun(1, true),
         revive:() => { if (G.revive()) { show('play', '', false); au.unlock(); toast('Keep going!'); } },
         adrevive:async () => { if (await SH.ads.rewarded()) { if (G.state.result === r && G.revive(true)) { show('play', '', false); au.unlock(); toast('Keep going!'); } } else toast('No video available right now'); },
-        garage:() => { G.stop(); calm(); garage(S.data.car); }, levels:() => { G.stop(); calm(); levels(); }, home:() => home(), world:() => { G.stop(); calm(); trophies('world'); } });
+        garage:() => { G.stop(); calm(); au.music('m_menu'); garage(S.data.car); }, levels:() => { G.stop(); calm(); au.music('m_menu'); levels(); }, home:() => home(), world:() => { G.stop(); calm(); au.music('m_menu'); trophies('world'); } });
       if (r.win) { au.sfx('fanfare'); confetti(); }
     }, 700);
   }
