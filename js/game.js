@@ -205,7 +205,7 @@ SH.game = (() => {
     if (st.river) return '';
     if (st.boss) return 'arena';
     const k = st.endless ? Math.floor(st.time / 60) % 5 : Math.floor(st.dist / st.cfg.len * 5);
-    return k ? ZONE_LIST[(k - 1 + st.level) % 4] : '';
+    return k ? ZONE_LIST[(k - 1 + st.level + (st.zoneShift ??= Math.random() * 4 | 0)) % 4] : '';
   }
   function zoneTick(dt, speed) {
     const now = zoneName();
@@ -213,7 +213,7 @@ SH.game = (() => {
       zone = now; zoneRun = 0; zoneN = 0;
       if (zone) {
         if (!['pul', 'ghati', 'patthar'].includes(W.kindAt(-88))) events('toast', ZONES[zone].name + ' ZONE');
-        const o = make('q_gate'); o.position.set(0, -.2, -85); props.push(o);
+        const o = make('q_gate'); o.position.set(0, -.2, -85); props.push(o); SH.audio.sfx('gong');
       }
     }
     if (zone && (zoneRun -= speed * dt) <= 0 && !['pul', 'ghati', 'patthar'].includes(W.kindAt(-88))) {
@@ -597,7 +597,7 @@ SH.game = (() => {
     st.river = !!st.cfg.river; W.setRiver(st.river); W.setRoute(endless ? 1 : level); st.kindNear = st.kindFar = null;
     equip(S.data.car, S.data.gun, st.river ? SH.BOAT : null);
     Object.assign(st, { running:true, over:false, result:null, score:0, lives:stats(c).lives, maxLives:stats(c).lives, kills:0, coinsRun:0, heat:0, hot:false,
-      cool:0, shield:0, armor:S.data.parts.on.bumper ? 1 : 0, hitstop:0, wob:0, dustT:0, ram:S.data.up.ram, hornT:0, gas:0, thr:1, v:0, birds:0, bestCombo:0, goal:endless || chal ? null : SH.objective(level, st.short), smokeT:0, invul:1.5, firing:false, hitsTaken:0, boss:null, bossDone:false, endT:0, nextBossKills:30, areaTimer:75,
+      cool:0, shield:0, armor:S.data.parts.on.bumper ? 1 : 0, hitstop:0, wob:0, dustT:0, ram:S.data.up.ram, hornT:0, zoneShift:null, gas:0, thr:1, v:0, birds:0, bestCombo:0, goal:endless || chal ? null : SH.objective(level, st.short), smokeT:0, invul:1.5, firing:false, hitsTaken:0, boss:null, bossDone:false, endT:0, nextBossKills:30, areaTimer:75,
       timers:{ fly:1.2, ground:4, rock:4.5, wall:7, box:14 } });
     Object.assign(st, { magnet:0, coinT:3, magT:12, picked:0 });
     park();
@@ -667,7 +667,7 @@ SH.game = (() => {
     const type = ghost ? 'ghost' : birds[Math.random() * birds.length | 0];
     const e = addEnemy(ghost ? 'ghost' : 'bird', type, { air:true, x: x ?? rnd(-LIMIT, LIMIT), y:rnd(3, 4.6), z:-66, hp:c.enemyHp * (ghost ? 1.6 : 1), hw:.8, coin: ghost ? 3 : 2, pts: ghost ? 20 : 10 });
     e.baseX = e.x; if (ghost) e.obj.userData.play(/Flying_Idle/);
-    else if (st.time - (st.called || 0) > 6 || st.time < (st.called || 0)) { st.called = st.time; SH.audio.sfx('bird'); }
+    else if (st.time - (st.called || 0) > 30 || st.time < (st.called || 0)) { st.called = st.time; SH.audio.sfx('bird'); }
     return e;
   }
   const cry = t => t === 'z_wolf' || t === 'z_husky' ? 'howl' : ['z_bull','z_stag','z_raptor','z_stego'].includes(t) ? 'roar' : 'grunt';
@@ -754,7 +754,7 @@ SH.game = (() => {
     events('warn', { title:'BROKEN BRIDGE!', sub:'TAKE THE RAMP · ' + side(lane) }); SH.audio.sfx('alarm');
     return true;
   }
-  function jump() { st.air = .001; SH.audio.sfx('nitro'); events('toast','Jump!'); }
+  function jump() { st.air = .001; SH.audio.sfx('jump'); events('toast','Jump!'); }
 
   function startBoss(levelNo) {
     const b = SH.boss(levelNo);
@@ -799,7 +799,7 @@ SH.game = (() => {
     if (e.hp > 0) { SH.audio.sfx('hit'); if (e.boss) events('boss', e); return; }
     e.dead = true; enemies.splice(enemies.indexOf(e), 1); if (e.marker) fxGroup.remove(e.marker);
     st.score += e.pts; if (e.obj.userData.lit) light(e.obj, false); SH.fx.impact(e.x, e.y + 1, e.z, e.boss ? 8 : 2.6);
-    st.combo = st.comboT > 0 ? st.combo + 1 : 1; st.bestCombo = Math.max(st.bestCombo, st.combo); if (e.kind === 'bird') { st.birds++; if (!e.boss) S.stat('birds'); } if (!e.boss) S.stat('kills'); if (st.combo >= 10) S.stat('combo', st.combo, true); events('hud'); st.comboT = 3.5; const x2 = st.combo >= 5 ? 2 : 1;
+    st.combo = st.comboT > 0 ? st.combo + 1 : 1; st.bestCombo = Math.max(st.bestCombo, st.combo); if (e.kind === 'bird') { st.birds++; if (!e.boss) S.stat('birds'); } if (!e.boss) S.stat('kills'); if (st.combo >= 10) S.stat('combo', st.combo, true); events('hud'); st.comboT = 3.5; const x2 = st.combo >= 5 ? 2 : 1; if (st.combo % 5 === 0) SH.audio.sfx('combo');
     // level lamba hai, is liye har dushman ke coins thore (mayar wahi)
     st.coinFrac = (st.coinFrac || 0) + e.coin * x2 * (st.endless ? 1 : .35); const got = Math.floor(st.coinFrac); st.coinFrac -= got; if (got) addCoins(got); if (x2 > 1) st.score += e.pts; if (st.combo === 5) SH.audio.sfx('pickup'); events('combo', st.combo);
     sparks(e.x, e.y + 1, e.z, e.boss ? 24 : 7, e.boss ? 13 : 7); boomAt(e.x, e.y + 1, e.z, e.boss ? 9 : 2.6);
@@ -869,7 +869,7 @@ SH.game = (() => {
   // horn: aage wali chalti gaari raasta chhor deti hai; khari (kharab) gaari nahi hilti
   function horn() {
     if (!st.running || st.hornT > 0) return false;
-    st.hornT = 2.5; SH.audio.sfx('horn'); events('pop', { x:car.x, y:3, z:-1, text:'BEEP!' });
+    st.hornT = 2.5; SH.audio.sfx('horn'); events('pop', { x:car.x, y:3, z:-1, text:'BEEP!' }); shockwave(car.x, -3, 2.5);
     for (const h of hazards) if (h.kind === 'car' && (h.own || h.behind) && !h.hit && h.z < -2 && h.z > -50 && Math.abs(h.x - car.x) < 2.6) h.dodge = h.x >= car.x ? (h.x > 2 ? -1 : 1) : (h.x < -2 ? 1 : -1);
     return true;
   }
@@ -918,9 +918,9 @@ SH.game = (() => {
     if (i === 3 && st.nitro > 0) return false;
     if (i === 1 && !enemies.some(e => e.z > -70) && !hazards.some(h => h.kind !== 'bridge' && h.z > -60 && h.z < 0)) { events('toast','No target yet'); return false; }
     S.data.pw[i]--; 
-    if (i === 3) { st.nitro = 5; events('toast','NITRO!'); SH.audio.sfx('nitro'); vibrate(120); events('quake', .5); }
-    if (i === 0) { st.shield = 7; events('toast','Shield on'); SH.audio.sfx('pickup'); }
-    if (i === 2) { st.lives++; events('toast','+1 life'); SH.audio.sfx('pickup'); }
+    if (i === 3) { shockwave(car.x, 1, 3); st.nitro = 5; events('toast','NITRO!'); SH.audio.sfx('nitro'); vibrate(120); events('quake', .5); }
+    if (i === 0) { st.shield = 7; events('toast','Shield on'); SH.audio.sfx('shield'); shockwave(car.x, 0, 3); }
+    if (i === 2) { st.lives++; events('toast','+1 life'); SH.audio.sfx('life'); shockwave(car.x, 0, 2.5); sparks(car.x, 1.4, -.5, 10, 6); }
     if (i === 1) {
       events('toast','Rocket strike!'); SH.audio.sfx('rocket'); SH.audio.sfx('boom'); vibrate(80);
       const targets = enemies.filter(e => e.z > -70);
@@ -938,7 +938,7 @@ SH.game = (() => {
   }
   function shoot() {
     const gun = SH.GUNS[car.gunIndex];
-    st.cool = gun.rate; st.heat += gun.heat * (st.perks.cool ? .5 : 1); if (st.heat >= 1) { st.heat = 1; st.hot = true; events('toast','Gun overheated!'); }
+    st.cool = gun.rate; st.heat += gun.heat * (st.perks.cool ? .5 : 1); if (st.heat >= 1) { st.heat = 1; st.hot = true; events('toast','Gun overheated!'); SH.audio.sfx('overheat'); }
     const near = enemies.filter(e => e.z <= 0 && e.z >= -58).map(e => [-e.z + Math.abs(e.x - car.x) * 1.6 + (e.boss ? 14 : 0), e]).sort((a, b) => a[0] - b[0]).map(v => v[1]);
     const dmg = gun.dmg * (1 + .15 * (S.data.lv[car.gunIndex] || 0)) + SH.CARS[car.carIndex].dmg, opt = { dmg:dmg * (st.perks.fire ? 1.7 : 1), splash:st.perks.fire ? Math.max(gun.splash || 0, 1.6) : gun.splash };
     if (gun.mode === 'twin') for (const s of [-.4, .4]) fireAmmo(gun.ammo, car.x + s, near[0] || null, opt);
@@ -989,6 +989,7 @@ SH.game = (() => {
       const kind = W.kindAt(1.5), snow = W.area === 2;
       const type = st.river ? 3 : kind === 'mitti' || kind === 'ghati' ? (snow ? 2 : W.area) : kind === 'base' && snow ? 2 : -1;
       if (type >= 0) for (const s of [-.85, .85]) SH.fx.dust(car.x + s, 2, type, speed);
+      if (st.gas < 0) for (const s of [-.85, .85]) SH.fx.dust(car.x + s, 1.8, W.area === 2 ? 2 : 0, speed);
     } roamers(dt, speed);
     if (st.endless && (st.weatherT -= dt) < 0) { st.weatherT = 28; weather(['storm','night','clear'][st.weatherK++ % 3]); }
     if (st.nitro > 0) st.nitro -= dt;
@@ -1018,7 +1019,7 @@ SH.game = (() => {
     drive(dt);
     if (st.air > 0) {   // ramp se chhalang
       st.air += dt; const k = st.air / 1.1;
-      if (k >= 1) { st.air = 0; car.body.rotation.x = 0; ride.vy = -2.5; SH.audio.sfx('bump'); events('quake', .45); sparks(car.x, .3, 1, 10, 6); st.invul = Math.max(st.invul, 0); }
+      if (k >= 1) { st.air = 0; car.body.rotation.x = 0; ride.vy = -2.5; SH.audio.sfx('bump'); SH.audio.sfx('thud'); shockwave(car.x, 0, 3); for (const s of [-1, 1]) SH.fx.dust(car.x + s, 1, W.area === 2 ? 2 : 0, st.v || st.cfg.speed); events('quake', .45); sparks(car.x, .3, 1, 10, 6); st.invul = Math.max(st.invul, 0); }
       else { car.body.position.y = Math.sin(k * Math.PI) * 3.2; car.body.rotation.x = Math.cos(k * Math.PI) * .2; }
     }
     for (const w of car.wheels) { w.rotation.order = 'YXZ'; w.rotation.x -= speed * dt / .55; w.rotation.y = w.position.z < 0 ? car.steer : 0; }
@@ -1049,7 +1050,7 @@ SH.game = (() => {
     if (!st.endless && !st.bossDone && !st.boss) {
       st.dist += dt * pace * (st.nitro > 0 ? 2 : thr);
       const q = Math.min(4, Math.floor(st.dist / c.len * 5));
-      if (q > st.cp) { st.cp = q; if (st.lives < st.maxLives) st.lives++; events('toast', 'CHECKPOINT ' + q + '/4'); SH.audio.sfx('pickup'); events('hud'); }
+      if (q > st.cp) { st.cp = q; if (st.lives < st.maxLives) st.lives++; events('toast', 'CHECKPOINT ' + q + '/4'); SH.audio.sfx('check'); shockwave(car.x, -2, 5); for (const s of [-3.5, 3.5]) sparks(s, 1.5, -6, 14, 9); events('hud'); }
       if ((st.hudT = (st.hudT || 0) - dt) <= 0) { st.hudT = .4; events('hud'); }
       if (!st.perkAsked && st.dist >= c.len * .5 && !st.air) { st.perkAsked = true; offerPerk(); }
     }
@@ -1142,7 +1143,7 @@ SH.game = (() => {
         hz.judged = true; const gap = Math.abs(hz.x - car.x) - (halfW() + hz.hw - .08);
         if (gap >= 0 && gap < .9 && !st.air && st.invul <= 0) {
           st.nearN = st.time - st.nearAt < 6 ? st.nearN + 1 : 1; st.nearAt = st.time;
-          const pts = 50 * Math.min(5, st.nearN); st.score += pts; addCoins(st.nearN >= 3 ? 2 : 1); S.stat('near');
+          const pts = 50 * Math.min(5, st.nearN); st.score += pts; SH.audio.sfx('whoosh'); sparks(hz.x + Math.sign(car.x - hz.x) * hz.hw, .8, 0, 6, 4); addCoins(st.nearN >= 3 ? 2 : 1); S.stat('near');
           events('toast', st.nearN > 1 ? `NEAR MISS x${st.nearN}! +${pts}` : 'NEAR MISS! +50'); events('hud'); }
       }
       if (!hz.follow) hz.z += (hz.own && !hz.hit ? speed - hz.own : hz.vz ?? speed) * dt * (hz.kind !== 'bridge' && hz.vz && st.nitro > 0 ? 1.6 : 1);
@@ -1164,7 +1165,7 @@ SH.game = (() => {
       }
       if (hz.kind === 'rock') {
         if (hz.y < 1.7 && hz.sky && !hz.crushed) { hz.crushed = true; crushUnder(hz); if (hz.follow) { hz.follow = null; shatter(hz.x, 1.4, hz.z, null, 14); removeHazard(hz); continue; } }
-        if (hz.y > .15) { hz.vy = (hz.vy || 0) - 30 * dt; if (hz.z > (hz.fallAt ?? -50)) hz.y = Math.max(.15, hz.y + hz.vy * dt); else hz.vy = 0; if (hz.y <= .15) land(hz); }
+        if (hz.y > .15) { if (hz.sky && !hz.whistled && hz.z > (hz.fallAt ?? -50)) { hz.whistled = true; SH.audio.sfx('whistle'); } hz.vy = (hz.vy || 0) - 30 * dt; if (hz.z > (hz.fallAt ?? -50)) hz.y = Math.max(.15, hz.y + hz.vy * dt); else hz.vy = 0; if (hz.y <= .15) land(hz); }
         else hz.obj.children[0].rotation.x += dt * (hz.spin || 2);
         if (hz.marker) { hz.marker.position.z = hz.z; hz.marker.scale.x = hz.marker.scale.z = 2.6 + Math.sin(st.time*10)*.4; }
       }
@@ -1182,7 +1183,7 @@ SH.game = (() => {
         if (!hz.used && !st.air && Math.abs(hz.z) < CAR_HL + hz.hl - .2 && Math.abs(hz.x - car.x) < CAR_HW + hz.hw - .3) {
           hz.used = true;
           if (hz.what === 'oil') {   // phisalna: kuch der steering bekaar
-            if (st.shield <= 0 && st.nitro <= 0) { st.skid = 1.1; car.tx = clamp(car.x + (car.x > 0 ? -3.4 : 3.4), -LIMIT, LIMIT); events('toast', 'OIL!'); }
+            if (st.shield <= 0 && st.nitro <= 0) { st.skid = 1.1; car.tx = clamp(car.x + (car.x > 0 ? -3.4 : 3.4), -LIMIT, LIMIT); events('toast', 'OIL!'); SH.audio.sfx('skid'); }
             SH.audio.sfx('splash'); vibrate(80);
           } else {
             ride.vy += hz.what === 'pit' ? -2.8 : 2.4; ride.vp -= 1.6; if (st.nitro <= 0) st.slow = Math.max(st.slow || 0, hz.what === 'pit' ? .85 : .55);
@@ -1242,11 +1243,11 @@ SH.game = (() => {
       if (k.type === 'coin' && (st.magnet > 0 && k.z > -18 || S.data.up.magnet && k.z > -4 - 3 * S.data.up.magnet && Math.abs(k.x - car.x) < 1 + S.data.up.magnet)) { k.x += (car.x - k.x) * Math.min(1, dt * 9); k.z += (0 - k.z) * Math.min(1, dt * 5); }
       k.obj.position.x = k.x;
       const got = Math.abs(k.z) < CAR_HL + .5 && Math.abs(k.x - car.x) < CAR_HW + .7;
-      if (got && k.type === 'coin') { st.picked++; addCoins(2); SH.audio.sfx('click'); events('hud'); }
-      else if (got && k.type === 'magnet') { st.magnet = Math.max(st.magnet, 9); events('toast','MAGNET!'); SH.audio.sfx('pickup'); }
+      if (got && k.type === 'coin') { st.picked++; addCoins(2); SH.audio.sfx('coin'); sparks(k.x, .9, k.z, 4, 3); events('hud'); }
+      else if (got && k.type === 'magnet') { st.magnet = Math.max(st.magnet, 9); events('toast','MAGNET!'); SH.audio.sfx('magnet'); shockwave(car.x, 0, 2.5); }
       else if (got) {
         if (st.lives < st.maxLives) { st.lives++; events('toast','+1 life'); } else events('toast','+' + addCoins(10) + ' coins');
-        SH.audio.sfx('pickup'); S.progress('box'); S.write(); events('hud');
+        SH.audio.sfx('life'); shockwave(car.x, 0, 2.5); sparks(car.x, 1.4, -.5, 10, 6); S.progress('box'); S.write(); events('hud');
       }
       if (got || k.z > 7) { pickups.splice(pickups.indexOf(k),1); release(k.obj); }
     }
@@ -1259,7 +1260,7 @@ SH.game = (() => {
   function land(h) {
     sparks(h.x, .3, h.z, h.sky ? 12 : 4, 4);
     shatter(h.x, .3, h.z, null, h.sky ? 9 : 4); if (h.sky) { shockwave(h.x, h.z, 3.6); for (const s of [-.8, .8]) SH.fx.dust(h.x + s, h.z, W.area === 2 ? 2 : 0, st.cfg.speed); }
-    if (h.sky) { boomAt(h.x, .8, h.z, 4); SH.audio.sfx('rockfall'); SH.audio.sfx('rockbreak'); SH.audio.sfx('boom'); vibrate(180); events('quake', 1); ride.vy += 1.8; ride.vr += (h.x < car.x ? 1 : -1) * .5; }
+    if (h.sky) { boomAt(h.x, .8, h.z, 4); SH.audio.sfx('thud'); SH.audio.sfx('rockfall'); SH.audio.sfx('rockbreak'); SH.audio.sfx('boom'); vibrate(180); events('quake', 1); ride.vy += 1.8; ride.vr += (h.x < car.x ? 1 : -1) * .5; }
     else if (h.z > -35) { SH.audio.sfx('rockfall'); events('quake', .3); }
   }
 
@@ -1268,7 +1269,7 @@ SH.game = (() => {
     const enraged = e.hp < e.maxHp * .5;
     // weak point: har 7 second baad 2.5 second ke liye hara gola, tab damage 3 guna
     if (!e.orb) { e.orb = new T.Mesh(new T.IcosahedronGeometry(.6, 1), new T.MeshBasicMaterial({ color:0x39ff6a, wireframe:true })); fxGroup.add(e.orb); e.weakT = 5; }
-    if (e.mode === 'fight' && (e.weakT -= dt) <= 0) { e.weakT = 7; e.weak = 2.5; events('toast','WEAK POINT! 3x damage'); }
+    if (e.mode === 'fight' && (e.weakT -= dt) <= 0) { e.weakT = 7; e.weak = 2.5; events('toast','WEAK POINT! 3x damage'); SH.audio.sfx('weak'); }
     e.weak -= dt; e.orb.visible = e.weak > 0; e.orb.position.set(e.x, e.y + (e.ground ? 3 : 1.6), e.z + 1.8); e.orb.rotation.y += dt * 4;
     const baseZ = e.ground ? -23 : -21, baseY = e.ground ? 0 : 2.4;
     for (let i = e.queue.length - 1; i >= 0; i--) if ((e.queue[i].t -= dt) <= 0) e.queue.splice(i, 1)[0].run();
@@ -1346,7 +1347,7 @@ SH.game = (() => {
 
   return { init, warm, perk, revive, REVIVE, buildCar, carAssets, stats, horn, goalValue, officerTick, setShadows, equip, assetsFor, start, stop, update, steerBy, usePower, state:st, car,
     set firing(v) { st.firing = v && st.running; },
-    set gas(v) { st.gas = st.running ? v : 0; },
+    set gas(v) { const was = st.gas; st.gas = st.running ? v : 0; if (st.gas !== was && st.gas) { SH.audio.sfx(st.gas > 0 ? 'rev' : 'brake'); if (st.gas > 0) shockwave(car.x, 2.5, 1.6); } },
     set targetX(v) { car.tx = clamp(v, -LIMIT, LIMIT); },
     get lists() { return { enemies, hazards, bullets, pickups, debris }; },
     pause(v) { if (!st.over && st.cfg) { st.running = !v; if (v) { st.firing = false; st.gas = 0; } } } };

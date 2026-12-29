@@ -275,7 +275,9 @@ SH.world = (() => {
     offset = best; layout();
   }
   // ---- safar: level ke dauran sarak ki qisam badalti rehti hai ----
-  let route = null, k0 = 0;
+  let route = null, k0 = 0, order = [];
+  // har baar sarak ki tarteeb naye siray se
+  function shuffled(list) { const a = list.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; }
   // hisse ka musalsal number: door se aane wale naye hisse ka number bara
   const serial = i => Math.floor((i * chunkLen + offset) / (CHUNKS * chunkLen)) * CHUNKS - i;
   function kindOf(i) {
@@ -283,8 +285,8 @@ SH.world = (() => {
     let k = way;
     if (way === 'safar') {
       if (route === null) return 'base';
-      const seq = SH.roads.SEQ[areaIndex];
-      k = seq[(Math.floor(Math.max(0, serial(i) - k0) / SH.roads.SEG) + route - 1) % seq.length];
+      const seq = order[areaIndex] || (order[areaIndex] = shuffled(SH.roads.SEQ[areaIndex]));
+      k = seq[(Math.floor(Math.max(0, serial(i) - k0) / (SH.roads.SEG / 2)) + route - 1) % seq.length];
     }
     return k === 'tooti' ? 'base' : k;
   }
@@ -300,7 +302,7 @@ SH.world = (() => {
     u.kinds[kind].visible = true;
   }
   function setRoute(level) {
-    route = level;
+    route = level; order = [];
     if (!chunks.length) return;
     k0 = Math.min(...chunks.map((c, i) => serial(i))); layout();
   }

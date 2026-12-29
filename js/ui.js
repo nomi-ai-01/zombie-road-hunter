@@ -494,7 +494,7 @@
     if (type === 'hud') drawHud();
     else if (type === 'area') banner(data.title, data.sub);
     else if (type === 'pick') pick(data);
-    else if (type === 'frame') { for (const [b, v] of pedals) b.classList.toggle('on', G.state.gas === v); $('speed').firstElementChild.textContent = G.state.kmh || 0; hud.classList.toggle('endless', !!G.state.endless); heatBar.style.width = (G.state.heat * 100).toFixed(0) + '%'; heatBox.classList.toggle('hot', G.state.hot); }
+    else if (type === 'frame') { $('goal').style.visibility = alertBox.hidden ? '' : 'hidden'; for (const [b, v] of pedals) b.classList.toggle('on', G.state.gas === v); $('speed').firstElementChild.textContent = G.state.kmh || 0; hud.classList.toggle('endless', !!G.state.endless); heatBar.style.width = (G.state.heat * 100).toFixed(0) + '%'; heatBox.classList.toggle('hot', G.state.hot); }
     else if (type === 'toast') toast(data);
     else if (type === 'warn') warn(data);
     else if (type === 'quake') shakeScreen(data);
@@ -528,6 +528,10 @@
   });
   const showPedals = () => { for (const [b] of pedals) b.hidden = !S.data.pedals; };
   showPedals();
+  const streaks = document.createElement('div');
+  const ring = 'radial-gradient(ellipse at 50% 55%,transparent 38%,#000 85%)';
+  streaks.style.cssText = `position:absolute;inset:0;pointer-events:none;opacity:0;background:repeating-conic-gradient(from 0deg at 50% 45%,#fff0 0deg,#fff0 5deg,#fff9 5.6deg,#fff0 6.2deg,#fff0 11deg);-webkit-mask-image:${ring};mask-image:${ring}`;
+  $('hud').prepend(streaks);
   const drag = { id:null, x:0 };
   const canvas = R.domElement;
   canvas.addEventListener('pointerdown', e => { au.unlock(); if (state.view === 'play') { drag.id = e.pointerId; drag.x = e.clientX; try { canvas.setPointerCapture(e.pointerId); } catch (_) {} } });
@@ -630,7 +634,7 @@
   function frame(ms) {
     const raw = Math.max(0, (ms - last) / 1000 || 0); last = ms;
     const dt = Math.min(raw, .05); clock += dt;
-    au.engine(state.view === 'play' && G.state.running && !state.adPaused ? .8 + G.state.cfg.speed / 70 : 0);
+    au.engine(state.view === 'play' && G.state.running && !state.adPaused ? .8 + (G.state.v || G.state.cfg.speed) / 70 : 0);
     if (state.adPaused) return;
     if (state.view === 'garage') {
       turn.rotation.y += dt * .5;
@@ -659,6 +663,8 @@
       camera.position.set(cx, cy, cz); look.set(cx * .8, 1.15, -9);
       // race par nazara phailta hai taake raftar mehsoos ho
       const fov = state.fov + (state.view === 'play' ? Math.max(0, (G.state.thr || 1) - 1) * 13 : 0);
+      const rush = state.view === 'play' && G.state.running ? Math.max(0, (G.state.thr || 1) - 1, G.state.nitro > 0 ? .85 : 0) : 0;
+      streaks.style.opacity = Math.min(.55, rush * .65).toFixed(2); if (rush > .05) streaks.style.transform = `scale(${1 + Math.random() * .06})`;
       if (Math.abs(camera.fov - fov) > .05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 6); camera.updateProjectionMatrix(); }
       if (state.view === 'complete') { const a = Math.sin(clock * .45) * 1.15; camera.position.set(G.car.x + Math.sin(a) * 7.5, 3.1, Math.cos(a) * 7.5); look.set(G.car.x, .9, -.5); }
       else if (state.intro > 0 && state.view === 'play') {
