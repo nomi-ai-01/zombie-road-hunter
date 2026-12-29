@@ -472,3 +472,12 @@ p,.muted,small,.card,.rcard,#toast,#tip,#alert{text-shadow:var(--exs)}
 @media (min-width:760px) and (min-height:1100px){#screen,#hud{zoom:1.5}}
 #bHorn{padding:0}
 @media (orientation:landscape) and (max-height:420px){#banner{top:36%}.tabs .tab{font-size:10px;padding-left:0;padding-right:0;overflow-wrap:anywhere}}
+/* race / brake */
+#bGas,#bBrake{position:absolute;left:calc(12px + env(safe-area-inset-left));width:58px;height:58px;padding:0;border-radius:50%;border:3px solid #6be36b;background:#14401fdd;color:#fff;font:900 17px/1 inherit;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;box-shadow:0 5px 0 #0009;pointer-events:auto;touch-action:none;text-shadow:0 2px 3px #000}
+#bGas{bottom:calc(254px + env(safe-area-inset-bottom))}
+#bBrake{bottom:calc(188px + env(safe-area-inset-bottom));border-color:#ff8a6a;background:#4a1710dd}
+#bGas small,#bBrake small{font-size:9px}
+#bGas.on,#bBrake.on{transform:scale(.92);filter:brightness(1.5)}
+#bGas[hidden],#bBrake[hidden]{display:none}
+@media (orientation:landscape) and (max-height:520px){#bBrake{bottom:calc(20px + env(safe-area-inset-bottom));left:calc(226px + env(safe-area-inset-left))}#bGas{bottom:calc(20px + env(safe-area-inset-bottom));left:calc(292px + env(safe-area-inset-left))}}
+@media (max-height:600px) and (orientation:portrait){#bGas,#bBrake{width:50px;height:50px}#bGas{bottom:calc(244px + env(safe-area-inset-bottom))}}
