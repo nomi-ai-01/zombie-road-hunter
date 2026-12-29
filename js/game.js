@@ -978,7 +978,7 @@ SH.game = (() => {
     // takkar ke baad gaari rukti hai aur dheere dheere raftar pakarti hai
     const pace = st.slow > 0 ? clamp(1 - st.slow / 1.1, .04, 1) : 1;
     // race/brake: raftar aahista aahista badalti hai; nitro ke waqt brake nahi
-    st.thr += ((st.gas > 0 ? 1.4 : st.gas < 0 ? .6 : 1) - st.thr) * Math.min(1, dt * 4);
+    st.thr += ((st.gas > 0 ? 1.85 : st.gas < 0 ? .55 : 1) - st.thr) * Math.min(1, dt * 6);
     const thr = st.nitro > 0 ? 1 : st.thr, rdt = dt * thr;
     const c = st.cfg, speed = c.speed * (st.nitro > 0 ? 2.1 : thr) * pace;
     st.v = speed;

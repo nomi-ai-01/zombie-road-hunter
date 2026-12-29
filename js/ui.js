@@ -29,7 +29,7 @@
   function resize() {
     const w = window.innerWidth || 1, h = window.innerHeight || 1;
     R.setSize(w, h, false); camera.aspect = w / h;
-    camera.fov = Math.max(52, Math.min(82, 2 * Math.atan(.36 / camera.aspect) * 180 / Math.PI));
+    camera.fov = state.fov = Math.max(52, Math.min(82, 2 * Math.atan(.36 / camera.aspect) * 180 / Math.PI));
     camera.updateProjectionMatrix();
   }
   window.addEventListener('resize', resize);
@@ -582,6 +582,25 @@
     if (d && state.view === 'play') G.steerBy(d * SH.CARS[S.data.car].handling * 1.5 * dt);
   }
 
+  // khelte waqt screen band na ho (bina chhue bhi gaari chalti rehti hai)
+  let lock = null, locking = false;
+  setInterval(async () => {
+    const want = state.view === 'play' && !document.hidden;
+    if (want && !lock && !locking && navigator.wakeLock) {
+      locking = true;
+      try { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; }); } catch (_) {}
+      locking = false;
+    } else if (!want && lock) { lock.release().catch(() => {}); lock = null; }
+  }, 1000);
+  // phone 3D graphics band kar de (screen kaali) to khud wapas lao
+  let lostTimer = 0;
+  R.domElement.addEventListener('webglcontextlost', e => {
+    e.preventDefault(); if (state.view === 'play') pause(); toast('Reloading graphics…');
+    const check = () => { if (document.hidden) lostTimer = setTimeout(check, 1000); else if (R.getContext().isContextLost()) location.reload(); };
+    lostTimer = setTimeout(check, 4000);
+  });
+  R.domElement.addEventListener('webglcontextrestored', () => clearTimeout(lostTimer));
+
   // ---- main loop ----
   const INTRO = 2.4;
   const look = new T.Vector3(), fps = { n:0, t:0, good:0, ups:0 }, meter = { n:0, t:0, min:999, age:0 };
@@ -638,6 +657,9 @@
       const cx = G.car.x * .6;
       const [cy, cz] = { near:[4.3, 7.6], normal:[4.9, 8.8], far:[6.2, 11] }[S.data.cam];
       camera.position.set(cx, cy, cz); look.set(cx * .8, 1.15, -9);
+      // race par nazara phailta hai taake raftar mehsoos ho
+      const fov = state.fov + (state.view === 'play' ? Math.max(0, (G.state.thr || 1) - 1) * 13 : 0);
+      if (Math.abs(camera.fov - fov) > .05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 6); camera.updateProjectionMatrix(); }
       if (state.view === 'complete') { const a = Math.sin(clock * .45) * 1.15; camera.position.set(G.car.x + Math.sin(a) * 7.5, 3.1, Math.cos(a) * 7.5); look.set(G.car.x, .9, -.5); }
       else if (state.intro > 0 && state.view === 'play') {
         state.intro -= dt; const k = Math.max(0, state.intro / INTRO), e = k * k * (3 - 2 * k), a = 1.35 * e;
