@@ -1,7 +1,7 @@
 'use strict';
 SH.save = (() => {
   const fresh = () => ({ coins:0, car:0, cars:[0], gun:0, guns:null, parts:null, pw:[2,2,2,2], auto:true, daily:null, unlocked:1, stars:{}, best:0,
-    tut:false, paint:0, paints:[0], skin:0, skins:[0], lv:{}, sens:1, way:'safar', cam:'normal', up:{}, music:true, sfx:true, vib:true, quality:'auto', mis:null, meter:false, len:'short', driver:'boy', tot:{}, ach:{}, board:[], chal:null, name:'', pid:'', hid:[] });
+    tut:false, paint:0, paints:[0], skin:0, skins:[0], lv:{}, sens:1, way:'safar', cam:'normal', up:{}, music:true, sfx:true, vib:true, quality:'auto', mis:null, meter:false, len:'short', driver:'boy', pedals:true, tot:{}, ach:{}, board:[], chal:null, name:'', pid:'', hid:[] });
   // naam: control/ulte-direction wale huroof hata kar 16 tak
   const cleanName = v => Array.from(String(v || '').replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff]/g, '').replace(/\s+/g, ' ').trim()).slice(0, 16).join('').trim();
   // gande alfaz: leet (0,1,3...) seedha kar ke dekho
@@ -68,7 +68,7 @@ SH.save = (() => {
     rude,
     playerId() { if (!d.pid) { d.pid = newId(); api.write(); } return d.pid; },
     write() { try { localStorage.setItem(SH.CONFIG.SAVE_KEY, JSON.stringify(d)); } catch (e) {} },
-    reset() { const keep = { daily:d.daily, auto:d.auto, music:d.music, sfx:d.sfx, vib:d.vib, sens:d.sens, quality:d.quality, way:d.way, cam:d.cam, meter:d.meter, len:d.len, driver:d.driver, name:d.name, pid:d.pid, hid:d.hid }; d = Object.assign(fresh(), keep); tidy(); tidyMore(); api.write(); },
+    reset() { const keep = { daily:d.daily, auto:d.auto, music:d.music, sfx:d.sfx, vib:d.vib, sens:d.sens, quality:d.quality, way:d.way, cam:d.cam, meter:d.meter, len:d.len, driver:d.driver, pedals:d.pedals, name:d.name, pid:d.pid, hid:d.hid }; d = Object.assign(fresh(), keep); tidy(); tidyMore(); api.write(); },
     // rozana inaam: har din aik dafa, lagatar din par zyada
     daily() {
       const day = t => `${t.getFullYear()}-${t.getMonth()+1}-${t.getDate()}`, now = new Date(), y = new Date(now.getTime() - 864e5);

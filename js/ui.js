@@ -319,7 +319,7 @@
     const line = (label, a, val) => `<div class="line"><span>${label}</span>${btn(a, val, 'small alt')}</div>`;
     show('settings', `<div class="mid"><h2>SETTINGS</h2><div class="card">
       ${line('Road','roads', roadName())}${line('Camera','cam', {near:'Near',normal:'Normal',far:'Far'}[d.cam])}${line('Music','music', d.music ? 'On' : 'Off')}${line('Sound effects','sfx', d.sfx ? 'On' : 'Off')}${line('Vibration','vib', d.vib ? 'On' : 'Off')}
-      ${line('Steering','sens', {0.7:'Slow',1:'Normal',1.4:'Fast'}[d.sens])}${line('Graphics','quality', {auto:'Auto',high:'High',low:'Low'}[d.quality])}${line('Driver','driver', d.driver === 'girl' ? 'Girl' : 'Boy')}${line('FPS meter','meter', d.meter ? 'On' : 'Off')}${line('Level length','len', d.len === 'short' ? 'Short (3 min)' : 'Full (8 min)')}${line('Play offline','offline', saving ? '…' : offlineSaved() ? '✓ Saved' : 'Download')}</div>
+      ${line('Steering','sens', {0.7:'Slow',1:'Normal',1.4:'Fast'}[d.sens])}${line('Graphics','quality', {auto:'Auto',high:'High',low:'Low'}[d.quality])}${line('Driver','driver', d.driver === 'girl' ? 'Girl' : 'Boy')}${line('Race & Brake','pedals', d.pedals ? 'On' : 'Off')}${line('FPS meter','meter', d.meter ? 'On' : 'Off')}${line('Level length','len', d.len === 'short' ? 'Short (3 min)' : 'Full (8 min)')}${line('Play offline','offline', saving ? '…' : offlineSaved() ? '✓ Saved' : 'Download')}</div>
       <div class="row">${btn('credits','Credits','alt small')}${state.settingsFrom === 'pause' ? '' : btn('reset', state.confirmReset ? 'Tap again to erase' : 'Reset progress','alt small')}</div>
       ${btn('back','Back')}</div>`, true, {
       driver:async () => {
@@ -328,6 +328,7 @@
         try { await A.need(crew()); G.equip(); } catch (e) { toast('Could not load the driver'); }
         state.busy = false; if (state.view === 'settings') settings();
       },
+      pedals:() => { d.pedals = !d.pedals; S.write(); showPedals(); settings(); },
       meter:() => { d.meter = !d.meter; meter.min = 999; meterEl.textContent = 'FPS …'; S.write(); settings(); },
       len:() => { d.len = d.len === 'short' ? 'full' : 'short'; S.write(); if (state.settingsFrom === 'pause') toast('Applies from the next level'); settings(); },
       offline:() => offline(),
@@ -337,7 +338,7 @@
       vib:() => { d.vib = !d.vib; S.write(); settings(); },
       sens:() => { d.sens = { 0.7:1, 1:1.4, 1.4:.7 }[d.sens]; S.write(); settings(); },
       quality:() => { d.quality = { auto:'high', high:'low', low:'auto' }[d.quality]; S.write(); applyQuality(); fps.n = fps.t = fps.good = fps.ups = 0; settings(); },
-      reset:() => { if (!state.confirmReset) { state.confirmReset = true; settings(); return; } state.confirmReset = false; S.reset(); toast('Progress erased'); home(); },
+      reset:() => { if (!state.confirmReset) { state.confirmReset = true; settings(); return; } state.confirmReset = false; S.reset(); showPedals(); toast('Progress erased'); home(); },
       back:() => { state.confirmReset = false; back(); }
     });
   }
@@ -493,7 +494,7 @@
     if (type === 'hud') drawHud();
     else if (type === 'area') banner(data.title, data.sub);
     else if (type === 'pick') pick(data);
-    else if (type === 'frame') { $('speed').firstElementChild.textContent = G.state.kmh || 0; hud.classList.toggle('endless', !!G.state.endless); heatBar.style.width = (G.state.heat * 100).toFixed(0) + '%'; heatBox.classList.toggle('hot', G.state.hot); }
+    else if (type === 'frame') { for (const [b, v] of pedals) b.classList.toggle('on', G.state.gas === v); $('speed').firstElementChild.textContent = G.state.kmh || 0; hud.classList.toggle('endless', !!G.state.endless); heatBar.style.width = (G.state.heat * 100).toFixed(0) + '%'; heatBox.classList.toggle('hot', G.state.hot); }
     else if (type === 'toast') toast(data);
     else if (type === 'warn') warn(data);
     else if (type === 'quake') shakeScreen(data);
@@ -518,6 +519,15 @@
     b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); G.usePower(i); });
     $('powers').append(b); return b;
   });
+  // RACE / BRAKE: daba kar rakhein
+  const pedals = [['bGas', 1], ['bBrake', -1]].map(([id, v]) => {
+    const b = $(id);
+    b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); au.unlock(); try { b.setPointerCapture(e.pointerId); } catch (_) {} G.gas = v; });
+    for (const t of ['pointerup','pointercancel','lostpointercapture']) b.addEventListener(t, () => { if (G.state.gas === v) G.gas = 0; });
+    return [b, v];
+  });
+  const showPedals = () => { for (const [b] of pedals) b.hidden = !S.data.pedals; };
+  showPedals();
   const drag = { id:null, x:0 };
   const canvas = R.domElement;
   canvas.addEventListener('pointerdown', e => { au.unlock(); if (state.view === 'play') { drag.id = e.pointerId; drag.x = e.clientX; try { canvas.setPointerCapture(e.pointerId); } catch (_) {} } });
@@ -542,10 +552,12 @@
     if (e.code === 'Escape' || e.code === 'KeyP') { if (state.view === 'play') pause(); else if (state.view === 'pause') resume(); return; }
     if (state.view !== 'play') return;
     if (e.code === 'Space') setFire(true);
+    if (e.code === 'ArrowUp' || e.code === 'KeyW') G.gas = 1;
+    if (e.code === 'ArrowDown' || e.code === 'KeyS') G.gas = -1;
     const i = ['Digit1','Digit2','Digit3','Digit4'].indexOf(e.code), n = ['Numpad1','Numpad2','Numpad3','Numpad4'].indexOf(e.code);
     if (i >= 0 || n >= 0) G.usePower(Math.max(i, n));
   });
-  window.addEventListener('keyup', e => { keys.delete(e.code); if (e.code === 'Space') setFire(false); });
+  window.addEventListener('keyup', e => { keys.delete(e.code); if (e.code === 'Space') setFire(false); if (['ArrowUp','KeyW','ArrowDown','KeyS'].includes(e.code)) G.gas = 0; });
   window.addEventListener('blur', () => { keys.clear(); setFire(false); if (state.view === 'play') pause(); });
   document.addEventListener('visibilitychange', () => { au.hide(document.hidden); if (document.hidden && state.view === 'play') pause(); });
   // phone ka back button: game band hone ke bajaye pichli screen
