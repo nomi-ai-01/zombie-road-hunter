@@ -1,5 +1,5 @@
 // code: network pehle (nayi update foran). Bari files: cache se foran, peeche se taaza.
-const CODE = 'shr-v32', DATA = 'shr-data';
+const CODE = 'shr-v33', DATA = 'shr-data';
 const DATA_PATH = /\/(assets|audio|sky|ui|lib)\//;
 // game ka code aur libraries install par hi mehfooz karo, taake internet ke baghair bhi khule
 const precache = () => fetch('files.json', { cache:'no-cache' }).then(r => r.json()).then(list => Promise.all(list
