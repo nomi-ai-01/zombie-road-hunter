@@ -1,0 +1,19 @@
+plugins { id "com.android.application" }
+
+android {
+    namespace "io.github.nomiai01.skyhunterrally"
+    compileSdk 36
+    defaultConfig {
+        applicationId "io.github.nomiai01.skyhunterrally"
+        minSdk 24
+        targetSdk 36
+        // Play Store par har update ke liye versionCode 1 se barhana zaroori hai
+        versionCode 1
+        versionName "1.0"
+    }
+    buildTypes { release { minifyEnabled false } }
+}
+
+dependencies {
+    implementation "com.google.androidbrowserhelper:androidbrowserhelper:2.7.4"
+}
