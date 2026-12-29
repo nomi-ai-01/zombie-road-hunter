@@ -21,7 +21,7 @@
     const q = S.data.quality, had = shadows;
     tier = force ?? (q === 'low' ? 2 : 0);
     shadows = tier === 0;
-    R.setPixelRatio(Math.min(window.devicePixelRatio || 1, [2, 1.6, 1.2][tier]));
+    R.setPixelRatio(Math.min(window.devicePixelRatio || 1, [1.75, 1.4, 1.1][tier]));
     R.shadowMap.enabled = shadows; sun.castShadow = shadows;
     if (had !== shadows) scene.traverse(o => { if (o.material) o.material.needsUpdate = true; });
     resize();
@@ -521,7 +521,7 @@
   const drag = { id:null, x:0 };
   const canvas = R.domElement;
   canvas.addEventListener('pointerdown', e => { au.unlock(); if (state.view === 'play') { drag.id = e.pointerId; drag.x = e.clientX; try { canvas.setPointerCapture(e.pointerId); } catch (_) {} } });
-  canvas.addEventListener('pointermove', e => { if (e.pointerId !== drag.id) return; G.steerBy((e.clientX - drag.x) / Math.min(window.innerWidth, 800) * 15 * S.data.sens); drag.x = e.clientX; });
+  canvas.addEventListener('pointermove', e => { if (e.pointerId !== drag.id) return; G.steerBy((e.clientX - drag.x) / Math.min(window.innerWidth, 800) * 19 * S.data.sens); drag.x = e.clientX; });
   const endDrag = e => { if (e.pointerId === drag.id) drag.id = null; };
   canvas.addEventListener('pointerup', endDrag); canvas.addEventListener('pointercancel', endDrag);
   const fire = $('fire');
@@ -567,7 +567,7 @@
 
   function keySteer(dt) {
     const d = (keys.has('ArrowRight') || keys.has('KeyD') ? 1 : 0) - (keys.has('ArrowLeft') || keys.has('KeyA') ? 1 : 0);
-    if (d && state.view === 'play') G.steerBy(d * SH.CARS[S.data.car].handling * dt);
+    if (d && state.view === 'play') G.steerBy(d * SH.CARS[S.data.car].handling * 1.5 * dt);
   }
 
   // ---- main loop ----
@@ -591,7 +591,7 @@
     fps.n++; fps.t += raw;
     if (fps.t < 3) return;
     const avg = fps.n / fps.t; fps.n = fps.t = 0;
-    if (avg < 38 && tier < 2) { applyQuality(tier + 1); fps.good = 0; }
+    if (avg < 45 && tier < 2) { applyQuality(tier + 1); fps.good = 0; }
     else if (avg > 57 && tier > 0 && fps.ups < 1) { if (++fps.good >= 6) { fps.ups++; fps.good = 0; applyQuality(tier - 1); } }
     else fps.good = 0;
   }
