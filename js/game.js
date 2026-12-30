@@ -866,6 +866,8 @@ SH.game = (() => {
     }
   }
   const goalValue = () => !st.goal ? 0 : ({ kills:st.kills, birds:st.birds, coins:st.picked, combo:st.bestCombo })[st.goal.type];
+  // tyre ka ghoomna: har frame ki had, warna tez raftar par pahiya ulta ya atakta nazar aata hai
+  const roll = (w, v, dt) => Math.min(v * dt / (w.userData.r || .45), dt * 19, .34);
   // horn: aage wali chalti gaari raasta chhor deti hai; khari (kharab) gaari nahi hilti
   function horn() {
     if (!st.running || st.hornT > 0) return false;
@@ -1022,7 +1024,7 @@ SH.game = (() => {
       if (k >= 1) { st.air = 0; car.body.rotation.x = 0; ride.vy = -2.5; SH.audio.sfx('bump'); SH.audio.sfx('land'); shockwave(car.x, 0, 3); for (const s of [-1, 1]) SH.fx.dust(car.x + s, 1, W.area === 2 ? 2 : 0, st.v || st.cfg.speed); events('quake', .45); sparks(car.x, .3, 1, 10, 6); st.invul = Math.max(st.invul, 0); }
       else { car.body.position.y = Math.sin(k * Math.PI) * 3.2; car.body.rotation.x = Math.cos(k * Math.PI) * .2; }
     }
-    for (const w of car.wheels) { w.rotation.order = 'YXZ'; w.rotation.x -= speed * dt / .55; w.rotation.y = w.position.z < 0 ? car.steer : 0; }
+    for (const w of car.wheels) { w.rotation.order = 'YXZ'; w.rotation.x -= roll(w, speed, dt); w.rotation.y = w.position.z < 0 ? car.steer : 0; }
     paint(st.maxLives - st.lives); smoke(dt, st.maxLives - st.lives);
     st.invul -= dt; st.shield -= dt;
     const lit = st.invul > 0 && st.shield <= 0 && Math.floor(st.invul * 9) % 2 === 1;
@@ -1196,7 +1198,7 @@ SH.game = (() => {
       }
       if (hz.kind === 'car') {
         if (hz.dodge && !hz.hit) { hz.x = clamp(hz.x + hz.dodge * dt * 7, -4.3, 4.3); hz.obj.position.x = hz.x; }
-        if (hz.own || hz.behind) for (const w of hz.obj.userData.wheels) w.rotation.x -= (hz.behind ? speed + 14 : hz.own) * dt / .55;
+        if (hz.own || hz.behind) for (const w of hz.obj.userData.wheels) w.rotation.x -= roll(w, hz.behind ? speed + 14 : hz.own, dt);
         if (hz.smashed && !hz.hit) {   // dab kar uchhalti hai
           hz.vy -= 24 * dt; hz.hy = Math.max(0, (hz.hy || 0) + hz.vy * dt); if (hz.hy === 0 && hz.vy < -2) hz.vy *= -.3;
           hz.obj.rotation.z += (hz.roll * (hz.hy > 0 ? .35 : .15) - hz.obj.rotation.z) * Math.min(1, dt * 8);

@@ -168,7 +168,7 @@ SH.assets = (() => {
   function instance(tpl, { shadow = false } = {}) {
     const g = new T.Group(), add = (parts, p) => parts.forEach(q => { const m = new T.Mesh(q.geo, q.mat); m.castShadow = shadow; p.add(m); });
     add(tpl.parts, g); g.userData.wheels = [];
-    for (const w of tpl.wheels) { const h = new T.Group(); h.position.copy(w.center); add(w.parts, h); g.add(h); g.userData.wheels.push(h); }
+    for (const w of tpl.wheels) { const h = new T.Group(); h.position.copy(w.center); h.userData.r = w.radius; add(w.parts, h); g.add(h); g.userData.wheels.push(h); }
     g.userData.size = tpl.size; return g;
   }
   // animated (skinned) model: apna skeleton aur mixer
