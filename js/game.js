@@ -1019,7 +1019,7 @@ SH.game = (() => {
     drive(dt);
     if (st.air > 0) {   // ramp se chhalang
       st.air += dt; const k = st.air / 1.1;
-      if (k >= 1) { st.air = 0; car.body.rotation.x = 0; ride.vy = -2.5; SH.audio.sfx('bump'); SH.audio.sfx('thud'); shockwave(car.x, 0, 3); for (const s of [-1, 1]) SH.fx.dust(car.x + s, 1, W.area === 2 ? 2 : 0, st.v || st.cfg.speed); events('quake', .45); sparks(car.x, .3, 1, 10, 6); st.invul = Math.max(st.invul, 0); }
+      if (k >= 1) { st.air = 0; car.body.rotation.x = 0; ride.vy = -2.5; SH.audio.sfx('bump'); SH.audio.sfx('land'); shockwave(car.x, 0, 3); for (const s of [-1, 1]) SH.fx.dust(car.x + s, 1, W.area === 2 ? 2 : 0, st.v || st.cfg.speed); events('quake', .45); sparks(car.x, .3, 1, 10, 6); st.invul = Math.max(st.invul, 0); }
       else { car.body.position.y = Math.sin(k * Math.PI) * 3.2; car.body.rotation.x = Math.cos(k * Math.PI) * .2; }
     }
     for (const w of car.wheels) { w.rotation.order = 'YXZ'; w.rotation.x -= speed * dt / .55; w.rotation.y = w.position.z < 0 ? car.steer : 0; }
@@ -1165,7 +1165,7 @@ SH.game = (() => {
       }
       if (hz.kind === 'rock') {
         if (hz.y < 1.7 && hz.sky && !hz.crushed) { hz.crushed = true; crushUnder(hz); if (hz.follow) { hz.follow = null; shatter(hz.x, 1.4, hz.z, null, 14); removeHazard(hz); continue; } }
-        if (hz.y > .15) { if (hz.sky && !hz.whistled && hz.z > (hz.fallAt ?? -50)) { hz.whistled = true; SH.audio.sfx('whistle'); } hz.vy = (hz.vy || 0) - 30 * dt; if (hz.z > (hz.fallAt ?? -50)) hz.y = Math.max(.15, hz.y + hz.vy * dt); else hz.vy = 0; if (hz.y <= .15) land(hz); }
+        if (hz.y > .15) { if (hz.sky && !hz.whistled && hz.z > (hz.fallAt ?? -50)) { hz.whistled = true; SH.audio.sfx('rockfall'); } hz.vy = (hz.vy || 0) - 30 * dt; if (hz.z > (hz.fallAt ?? -50)) hz.y = Math.max(.15, hz.y + hz.vy * dt); else hz.vy = 0; if (hz.y <= .15) land(hz); }
         else hz.obj.children[0].rotation.x += dt * (hz.spin || 2);
         if (hz.marker) { hz.marker.position.z = hz.z; hz.marker.scale.x = hz.marker.scale.z = 2.6 + Math.sin(st.time*10)*.4; }
       }
@@ -1183,11 +1183,11 @@ SH.game = (() => {
         if (!hz.used && !st.air && Math.abs(hz.z) < CAR_HL + hz.hl - .2 && Math.abs(hz.x - car.x) < CAR_HW + hz.hw - .3) {
           hz.used = true;
           if (hz.what === 'oil') {   // phisalna: kuch der steering bekaar
-            if (st.shield <= 0 && st.nitro <= 0) { st.skid = 1.1; car.tx = clamp(car.x + (car.x > 0 ? -3.4 : 3.4), -LIMIT, LIMIT); events('toast', 'OIL!'); SH.audio.sfx('skid'); }
+            if (st.shield <= 0 && st.nitro <= 0) { st.skid = 1.1; car.tx = clamp(car.x + (car.x > 0 ? -3.4 : 3.4), -LIMIT, LIMIT); events('toast', 'OIL!'); SH.audio.sfx('skid'); SH.audio.sfx('mud'); }
             SH.audio.sfx('splash'); vibrate(80);
           } else {
             ride.vy += hz.what === 'pit' ? -2.8 : 2.4; ride.vp -= 1.6; if (st.nitro <= 0) st.slow = Math.max(st.slow || 0, hz.what === 'pit' ? .85 : .55);
-            sparks(car.x, .4, -1.2, 8, 5); SH.audio.sfx('bump'); events('quake', hz.what === 'pit' ? .65 : .45); vibrate(60);
+            sparks(car.x, .4, -1.2, 8, 5); SH.audio.sfx('bump'); if (['mitti','ghati'].includes(W.kindAt(0))) SH.audio.sfx('mud'); events('quake', hz.what === 'pit' ? .65 : .45); vibrate(60);
           }
         }
         if (hz.z > 3) hz.passed = true;
@@ -1347,7 +1347,7 @@ SH.game = (() => {
 
   return { init, warm, perk, revive, REVIVE, buildCar, carAssets, stats, horn, goalValue, officerTick, setShadows, equip, assetsFor, start, stop, update, steerBy, usePower, state:st, car,
     set firing(v) { st.firing = v && st.running; },
-    set gas(v) { const was = st.gas; st.gas = st.running ? v : 0; if (st.gas !== was && st.gas) { SH.audio.sfx(st.gas > 0 ? 'rev' : 'brake'); if (st.gas > 0) shockwave(car.x, 2.5, 1.6); } },
+    set gas(v) { const was = st.gas; st.gas = st.running ? v : 0; if (st.gas !== was && st.gas) { SH.audio.sfx(st.gas > 0 ? 'whoosh' : 'brake'); if (st.gas > 0) shockwave(car.x, 2.5, 1.6); } },
     set targetX(v) { car.tx = clamp(v, -LIMIT, LIMIT); },
     get lists() { return { enemies, hazards, bullets, pickups, debris }; },
     pause(v) { if (!st.over && st.cfg) { st.running = !v; if (v) { st.firing = false; st.gas = 0; } } } };

@@ -654,7 +654,7 @@
     }
     const playing = ['play','pause','pick','over','complete'].includes(state.view) || (state.view === 'help' && G.state.cfg) || state.settingsFrom === 'pause' && ['settings','credits','roads'].includes(state.view);
     { const run = state.view === 'play' && G.state.running && !state.adPaused, kind = run ? W.kindAt(0) : '';
-      au.tyre(!run ? '' : G.state.river ? 'water' : kind === 'pul' ? 'wood' : kind === 'pakki' ? 'road' : 'gravel', run ? (kind === 'patthar' ? 1.35 : kind === 'base' ? 1.1 : 1) * (.7 + G.state.cfg.speed / 55) : 0); }
+      au.tyre(!run ? '' : G.state.river ? 'water' : kind === 'pul' ? 'wood' : kind === 'pakki' ? 'road' : kind === 'mitti' || kind === 'ghati' ? 'mud' : 'gravel', run ? (kind === 'patthar' ? 1.35 : kind === 'base' ? 1.1 : 1) * (.7 + G.state.cfg.speed / 55) : 0); }
     coachTick(dt);
     if (state.view !== 'pause') G.officerTick(dt, !!playing);
     if (playing) {
