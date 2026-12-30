@@ -31,4 +31,6 @@ Smoke, fire and spark textures: Kenney Particle Pack (CC0).
 
 Road textures: ambientCG (CC0): Asphalt010, PavingStones128, Planks021, Ground048, Ground054, Ground033.
 
-Tyre sounds and fanfare: CC0 Public Domain Sounds collection. Horn: made for this game.
+Tyre sounds, fanfare and most effects: CC0 Public Domain Sounds collection (github.com/lavenderdotpet/CC0-Public-Domain-Sounds).
+Horn (CC0): Toyota Hilux horn by MicktheMicGuy -- https://freesound.org/s/434878/
+Brake (CC0): "Distant car tire screetch" by Sadiquecat -- https://freesound.org/s/737192/
